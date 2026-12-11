@@ -198,11 +198,11 @@ export function Footer() {
       <div className="container foot-grid">
         <div className="foot-brand"><img src="/images/logo.png" alt="Glamarc" /><p>Shine in Your Own Way ♡</p></div>
         <div><h4>Quick Links</h4><Link to="/">Home</Link><Link to="/shop">Shop</Link><Link to="/page/about">About Us</Link><Link to="/page/contact">Contact Us</Link></div>
-        <div><h4>Customer Care</h4><Link to="/page/shipping-policy">Shipping Policy</Link><Link to="/page/return-policy">Return Policy</Link><Link to="/page/privacy-policy">Privacy Policy</Link><Link to="/page/faqs">FAQs</Link></div>
-        <div><h4>Follow Us</h4><div className="socials">{[['ig', 'Instagram', 'https://instagram.com'], ['yt', 'YouTube', 'https://youtube.com'], ['pin', 'Pinterest', 'https://pinterest.com'], ['wa', 'WhatsApp', 'https://wa.me/']].map(([n, l, h]) => <a key={n} href={h} aria-label={l} target="_blank" rel="noreferrer noopener"><Icon n={n} /></a>)}</div></div>
+        <div><h4>Customer Care</h4><Link to="/page/shipping-policy">Shipping Policy</Link><Link to="/page/return-policy">Return Policy</Link><Link to="/page/privacy-policy">Privacy Policy</Link><Link to="/page/terms">Terms &amp; Conditions</Link><Link to="/page/faqs">FAQs</Link></div>
+        <div><h4>Follow Us</h4><div className="socials">{[['ig', 'Instagram', 'https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw=='], ['yt', 'YouTube', 'https://youtube.com'], ['pin', 'Pinterest', 'https://pinterest.com'], ['wa', 'WhatsApp', 'https://wa.me/']].map(([n, l, h]) => <a key={n} href={h} aria-label={l} target="_blank" rel="noreferrer noopener"><Icon n={n} /></a>)}</div></div>
         <div className="signoff-wrap"><div className="signoff">Stay Pretty. Stay Glam.</div><svg viewBox="0 0 220 14" aria-hidden="true"><path d="M2 9C40 2 90 2 150 7s55 2 68-3" fill="none" stroke="#F8C8DC" strokeWidth="2.4" strokeLinecap="round" /></svg></div>
       </div>
-      <div className="foot-bottom"><div className="container foot-bottom-in"><span>© {new Date().getFullYear()} Glamarc. All rights reserved.</span><span><Link to="/page/terms">Terms &amp; Conditions</Link> &nbsp;|&nbsp; <Link to="/page/privacy-policy">Privacy Policy</Link></span></div></div>
+      <div className="foot-bottom"><div className="container foot-bottom-in"><span>© {new Date().getFullYear()} Glamarc. All rights reserved.</span></div></div>
     </footer>
   );
 }

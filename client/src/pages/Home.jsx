@@ -79,10 +79,12 @@ const INSTA = [
 export default function Home() {
   const [best, setBest] = useState(null);
   const [fresh, setFresh] = useState(null);
+  const [hampers, setHampers] = useState(null);
 
   useEffect(() => {
     api.get('/products', { params: { bestseller: 'true', limit: 8, sort: 'popular' } }).then((r) => setBest(r.data.items)).catch(() => setBest([]));
-    api.get('/products', { params: { limit: 8, sort: 'new' } }).then((r) => setFresh(r.data.items)).catch(() => setFresh([]));
+    api.get('/products', { params: { limit: 12, sort: 'new' } }).then((r) => setFresh(r.data.items.filter((p) => p.category !== 'Gifts'))).catch(() => setFresh([]));
+    api.get('/products', { params: { category: 'Gifts', limit: 8, sort: 'new' } }).then((r) => setHampers(r.data.items)).catch(() => setHampers([]));
   }, []);
 
   return (
@@ -118,8 +120,49 @@ export default function Home() {
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <SectionTitle sub="Fresh sparkle, just landed">New Arrivals</SectionTitle>
-          {fresh === null ? <Skeletons /> : <div className="grid-p">{fresh.slice(0, 8).map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</div>}
+          {fresh === null ? <Skeletons /> : <Rail>{fresh.slice(0, 8).map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</Rail>}
           <div style={{ textAlign: 'center', marginTop: '2rem' }}><Link to="/shop" className="btn btn-ghost">View All Jewellery</Link></div>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <Reveal className="hamper-hero">
+            <img className="hamper-bg" src="/images/pendant-banner.webp" alt="Hand displaying Glamarc glossy pendants on pink silk" loading="lazy" />
+            <div className="hamper-copy">
+              <span className="pill">Signature Necklaces <b>✦</b></span>
+              <div className="script">Everyday Radiance ♡</div>
+              <h3>Glossy Pendants</h3>
+              <p>Close to the heart, closer to the vibe.</p>
+              <Link to="/shop?category=Necklaces" className="btn btn-sm" onClick={() => sound.pop()}>
+                Shop Pendants <Icon n="arrow" width="16" height="16" style={{ stroke: 'currentColor', fill: 'none', strokeWidth: 2 }} />
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <SectionTitle sub="Curated gift boxes wrapped in blush elegance ♡">Hampers</SectionTitle>
+          <Reveal className="hamper-hero">
+            <img className="hamper-bg" src="/images/hamper-banner.webp" alt="Customised Glamarc luxury gift hamper on pink silk" loading="lazy" />
+            <div className="hamper-copy">
+              <span className="pill">Customised <b>✦</b></span>
+              <div className="script">Customised ♡</div>
+              <h3>Gift Hampers</h3>
+              <p>Curated just the way you like — hand-wrapped &amp; ready to gift.</p>
+              <Link to="/shop?category=Gifts" className="btn btn-sm" onClick={() => sound.pop()}>
+                Shop Hampers <Icon n="arrow" width="16" height="16" style={{ stroke: 'currentColor', fill: 'none', strokeWidth: 2 }} />
+              </Link>
+            </div>
+          </Reveal>
+          {hampers === null ? <Skeletons n={4} /> : hampers.length ? (
+            <div className="grid-p">{hampers.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</div>
+          ) : (
+            <p className="empty">No hampers available yet.</p>
+          )}
+          <div style={{ textAlign: 'center', marginTop: '2rem' }}><Link to="/shop?category=Gifts" className="btn btn-ghost">Explore All Hampers</Link></div>
         </div>
       </section>
 
@@ -160,16 +203,16 @@ export default function Home() {
 
       <section className="insta-sec">
         <div className="container">
-          <a href="https://instagram.com" target="_blank" rel="noreferrer noopener" className="insta-head">
+          <a href="https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==" target="_blank" rel="noreferrer noopener" className="insta-head">
             FOLLOW US ON INSTAGRAM <Icon n="ig" />
           </a>
           <div className="insta-marquee">
             <div className="insta-track">
               {[...INSTA, ...INSTA].map(([src, alt], idx) => (
-                <a key={idx} href="https://instagram.com" target="_blank" rel="noreferrer noopener" className="insta-tile" aria-label={alt}>
+                <a key={idx} href="https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==" target="_blank" rel="noreferrer noopener" className="insta-tile" aria-label={alt}>
                   <img src={src} alt={alt} loading="lazy" />
                   <span className="insta-ov" aria-hidden="true">
-                    <span className="insta-badge"><Icon n="ig" /> Instagram</span>
+                    <span className="insta-badge"><Icon n="ig" /> @glamarc.in</span>
                   </span>
                 </a>
               ))}
