@@ -1,0 +1,34 @@
+import axios from 'axios';
+
+export const API_ORIGIN = import.meta.env.VITE_API_URL || '';
+
+export const api = axios.create({
+  baseURL: `${API_ORIGIN}/api`,
+  withCredentials: true, // httpOnly auth cookie
+  headers: { 'X-Requested-With': 'XMLHttpRequest' }, // CSRF header expected by server
+  timeout: 20000,
+});
+
+export const errMsg = (e) =>
+  e?.response?.data?.details?.[0]?.message ||
+  e?.response?.data?.message ||
+  (e?.code === 'ECONNABORTED' ? 'Request timed out' : e?.message === 'Network Error' ? 'Cannot reach server' : 'Something went wrong');
+
+// product images: /uploads/* live on the API host, /products/* live in the client's public folder
+export const img = (u) => (!u ? '/images/logo.png' : u.startsWith('/uploads') ? `${API_ORIGIN}${u}` : u);
+
+export const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+export const short = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.0', '') + 'k' : String(n));
+export const pct = (mrp, price) => (mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0);
+export const CATEGORIES = ['Rings', 'Earrings', 'Necklaces', 'Bracelets', 'Sunglasses', 'Gifts'];
+
+export function loadRazorpay() {
+  return new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve(window.Razorpay);
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = () => resolve(window.Razorpay);
+    s.onerror = () => reject(new Error('Could not load Razorpay. Check your internet.'));
+    document.body.appendChild(s);
+  });
+}

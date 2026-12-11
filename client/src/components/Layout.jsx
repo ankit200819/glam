@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useAuth, useCart, useConfig } from '../context/Store';
+import { CATEGORIES, img, inr } from '../lib/api';
+import { sound } from '../lib/sound';
+import { Icon, ScrollBar } from './Common';
+
+export function Announce() {
+  const { freeShippingMin } = useConfig();
+  const msgs = [`Free Shipping on Orders Above ₹${freeShippingMin}  |  Use Code: GLAM10 for 10% OFF`, 'New Collection Just Dropped  |  Easy 7-Day Returns', 'Cash on Delivery Available  |  Secure Payments by Razorpay'];
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % msgs.length), 4200); return () => clearInterval(t); }, [msgs.length]);
+  return (
+    <div className="announce" aria-live="polite">
+      <span className="twinkle" style={{ position: 'static' }}>✦</span>
+      <AnimatePresence mode="wait"><motion.span key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.4 }}>{msgs[i].split('|').map((t, k) => <span key={k} className={k ? 'a2' : ''}>{k ? <i>|</i> : null}{t.trim()}</span>)}</motion.span></AnimatePresence>
+      <span className="twinkle" style={{ position: 'static', animationDelay: '.6s' }}>✦</span>
+    </div>
+  );
+}
+
+const MENUS = [
+  { label: 'Home', to: '/' },
+  { label: 'Shop', to: '/shop', items: [['All Jewellery', '/shop'], ...CATEGORIES.map((c) => [c, `/shop?category=${c}`])] },
+  { label: 'Product', to: '/shop?sort=popular', items: [['Best Sellers', '/shop?sort=popular'], ['New Arrivals', '/shop?sort=new'], ['Top Deals', '/shop?sort=discount'], ['Gift Boxes', '/shop?category=Gifts']] },
+  { label: 'Blog', to: '/blog', items: [['Glam Guide', '/blog'], ['Style Tips', '/blog'], ['Jewellery Care', '/blog']] },
+  { label: 'Page', to: '/page/about', items: [['About Us', '/page/about'], ['Contact Us', '/page/contact'], ['FAQs', '/page/faqs'], ['Shipping Policy', '/page/shipping-policy'], ['Return Policy', '/page/return-policy']] },
+];
+
+function NavItem({ m }) {
+  const [open, setOpen] = useState(false);
+  const loc = useLocation();
+  const active = m.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(m.to.split('?')[0]) && m.to !== '/';
+  return (
+    <div className="nav-item" onMouseEnter={() => { setOpen(true); sound.tink(); }} onMouseLeave={() => setOpen(false)}>
+      <Link to={m.to} className={active ? 'active' : ''}>{m.label}{m.items && <Icon n="chev" className="chev" />}</Link>
+      <AnimatePresence>
+        {open && m.items && (
+          <motion.div className="dropdown" initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.22 }}>
+            {m.items.map(([l, to]) => <Link key={l} to={to} onClick={() => { setOpen(false); sound.pop(); }}>{l}</Link>)}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function Header({ showLogo }) {
+  const { user, logout } = useAuth();
+  const { count, setOpen, wish } = useCart();
+  const nav = useNavigate();
+  const loc = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [q, setQ] = useState('');
+  const [snd, setSnd] = useState(sound.enabled);
+
+  useEffect(() => { const f = () => setScrolled(scrollY > 24); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, []);
+  useEffect(() => { setMenu(false); setSearch(false); }, [loc.pathname, loc.search]);
+  useEffect(() => { const o = () => setMenu(true); addEventListener('glam-menu', o); return () => removeEventListener('glam-menu', o); }, []);
+
+  const go = (e) => { e.preventDefault(); if (q.trim()) { nav(`/shop?q=${encodeURIComponent(q.trim())}`); setQ(''); sound.whoosh(); } };
+  const toggleSound = () => { sound.set(!snd); setSnd(!snd); };
+
+  return (
+    <>
+      <ScrollBar />
+      <Announce />
+      <header className={`header ${scrolled ? 'scrolled' : ''}`}>
+        <div className="container header-in">
+          <div className="h-left">
+            <button className="icon-btn burger" onClick={() => { sound.pop(); setMenu(true); }} aria-label="Open menu"><Icon n="menu" /></button>
+            <Link to="/" className="logo-link" aria-label="Glamarc home" onClick={() => sound.pop()}>
+              {showLogo ? <motion.img layoutId="glam-logo" src="/images/logo.png" alt="Glamarc" transition={{ type: 'spring', damping: 26, stiffness: 120 }} /> : <img src="/images/logo.png" alt="Glamarc" style={{ opacity: 0 }} />}
+            </Link>
+          </div>
+          <nav className="nav" aria-label="Main">{MENUS.map((m) => <NavItem key={m.label} m={m} />)}</nav>
+          <div className="header-actions">
+            <button className="icon-btn hide-m" onClick={toggleSound} aria-label={snd ? 'Mute sounds' : 'Unmute sounds'} title={snd ? 'Sound on' : 'Sound off'}><Icon n={snd ? 'sound' : 'mute'} /></button>
+            <button className="icon-btn" onClick={() => { sound.pop(); setSearch(true); }} aria-label="Search"><Icon n="search" /></button>
+            <Link className="icon-btn hide-m" to={user ? '/account' : '/login'} aria-label="Account" onClick={() => sound.pop()}><Icon n="user" /></Link>
+            <Link className="icon-btn" to="/account?tab=wishlist" aria-label="Wishlist" onClick={() => sound.pop()}><Icon n="heart" /><span className="dot">{user ? wish.length : 0}</span></Link>
+            <button className="icon-btn" onClick={() => { sound.whoosh(); setOpen(true); }} aria-label={`Cart, ${count} items`}><Icon n="bag" /><span className="dot">{count}</span></button>
+          </div>
+        </div>
+      </header>
+
+      <AnimatePresence>
+        {menu && (
+          <motion.div className="mobile-menu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenu(false)}>
+            <motion.div className="mobile-panel" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', damping: 28, stiffness: 260 }} onClick={(e) => e.stopPropagation()}>
+              <div className="mobile-panel-head">
+                <img src="/images/logo.png" alt="Glamarc" style={{ width: 124 }} />
+                <button className="icon-btn" onClick={() => setMenu(false)} aria-label="Close menu"><Icon n="close" /></button>
+              </div>
+              <Link to="/">Home</Link><Link to="/shop">Shop All</Link>
+              {CATEGORIES.map((c) => <Link key={c} to={`/shop?category=${c}`}>{c}</Link>)}
+              <Link to="/blog">Blog</Link><Link to="/page/about">About</Link><Link to="/page/contact">Contact</Link>
+              <button className="mm-btn" onClick={() => { const s = !snd; sound.set(s); setSnd(s); }}>{snd ? '🔊 Sound on' : '🔇 Sound off'}</button>
+              {user ? <button className="mm-btn" onClick={logout}>Logout</button> : <Link to="/login">Login / Register</Link>}
+            </motion.div>
+          </motion.div>
+        )}
+        {search && (
+          <motion.div className="search-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <div className="container">
+              <button className="icon-btn" style={{ position: 'absolute', right: 20, top: 20 }} onClick={() => setSearch(false)} aria-label="Close search"><Icon n="close" /></button>
+              <form className="search-box" onSubmit={go}>
+                <Icon n="search" width="32" height="32" style={{ stroke: 'var(--berry)', fill: 'none', strokeWidth: 1.7 }} />
+                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rings, earrings, necklaces…" aria-label="Search products" />
+              </form>
+              <div className="chip-row">{['Pearl', 'Crystal', 'Rose gold', 'Silver', 'Gift'].map((t) => <button key={t} className="chip" onClick={() => nav(`/shop?q=${t}`)}>{t}</button>)}</div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+export function BottomNav() {
+  const { wish } = useCart();
+  const { user } = useAuth();
+  const loc = useLocation();
+  const T = [['/', 'Home', 'home'], ['/shop', 'Shop', 'shop'], ['/account?tab=wishlist', 'Wishlist', 'heart'], [user ? '/account' : '/login', 'Account', 'user']];
+  return (
+    <nav className="bottom-nav" aria-label="Quick navigation">
+      {T.map(([to, l, ic]) => {
+        const on = to === '/' ? loc.pathname === '/' : loc.pathname + loc.search === to || (to === '/shop' && loc.pathname === '/shop') || (l === 'Account' && ['/account', '/login'].includes(loc.pathname) && !loc.search.includes('wishlist'));
+        return (
+          <Link key={l} to={to} className={on ? 'on' : ''} onClick={() => sound.pop()}>
+            <span className="bn-ic"><Icon n={ic} />{l === 'Wishlist' && <span className="dot">{user ? wish.length : 0}</span>}</span>{l}
+            {on && <motion.i layoutId="bn-underline" className="bn-line" />}
+          </Link>
+        );
+      })}
+      <button onClick={() => { sound.pop(); dispatchEvent(new Event('glam-menu')); }}><span className="bn-ic"><Icon n="more" /></span>More</button>
+    </nav>
+  );
+}
+
+export function CartDrawer() {
+  const { items, open, setOpen, setQty, remove, subtotal, count } = useCart();
+  const { freeShippingMin } = useConfig();
+  const left = Math.max(0, freeShippingMin - subtotal);
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
+          <motion.aside className="drawer" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 280 }} aria-label="Shopping cart">
+            <div className="drawer-head"><h3>Your Bag ({count})</h3><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close cart"><Icon n="close" /></button></div>
+            <div className="drawer-body">
+              {items.length === 0 ? (
+                <div className="empty"><img src="/images/favicon.png" alt="" /><p>Your bag is waiting to sparkle ✦</p><Link className="btn btn-sm" to="/shop" onClick={() => setOpen(false)}>Start Shopping</Link></div>
+              ) : (
+                <>
+                  <div style={{ fontSize: '.88rem' }}>{left > 0 ? <>Add <b>{inr(left)}</b> more for <b>FREE shipping</b> 🚚</> : <b style={{ color: '#1b8a4b' }}>🎉 You unlocked FREE shipping!</b>}</div>
+                  <div className="ship-bar"><i style={{ width: `${Math.min(100, (subtotal / freeShippingMin) * 100)}%` }} /></div>
+                  <AnimatePresence initial={false}>
+                    {items.map((i) => (
+                      <motion.div key={i.product._id} className="citem" layout initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60, height: 0, padding: 0 }}>
+                        <img src={img(i.product.images?.[0])} alt={i.product.name} />
+                        <div>
+                          <h4><Link to={`/product/${i.product.slug}`} onClick={() => setOpen(false)}>{i.product.name}</Link></h4>
+                          <div className="price-font" style={{ color: 'var(--berry-dark)' }}>{inr(i.product.price)}</div>
+                          <div className="qty"><button aria-label="Decrease" onClick={() => { sound.pop(); setQty(i.product._id, i.qty - 1); }}>−</button><span>{i.qty}</span><button aria-label="Increase" onClick={() => { sound.pop(); setQty(i.product._id, i.qty + 1); }}>+</button></div>
+                        </div>
+                        <button className="rm" onClick={() => remove(i.product._id)}>Remove</button>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </>
+              )}
+            </div>
+            {items.length > 0 && (
+              <div className="drawer-foot">
+                <div className="sum-row total"><span>Subtotal</span><span className="price-font">{inr(subtotal)}</span></div>
+                <p style={{ fontSize: '.78rem', color: 'var(--ink-soft)', margin: '.2rem 0 .8rem' }}>Shipping & coupons calculated at checkout.</p>
+                <div style={{ display: 'grid', gap: '.5rem' }}>
+                  <Link className="btn btn-block" to="/checkout" onClick={() => setOpen(false)}>Checkout</Link>
+                  <Link className="btn btn-ghost btn-block" to="/cart" onClick={() => setOpen(false)}>View Cart</Link>
+                </div>
+              </div>
+            )}
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="footer">
+      <div className="container foot-grid">
+        <div className="foot-brand"><img src="/images/logo.png" alt="Glamarc" /><p>Shine in Your Own Way ♡</p></div>
+        <div><h4>Quick Links</h4><Link to="/">Home</Link><Link to="/shop">Shop</Link><Link to="/page/about">About Us</Link><Link to="/page/contact">Contact Us</Link></div>
+        <div><h4>Customer Care</h4><Link to="/page/shipping-policy">Shipping Policy</Link><Link to="/page/return-policy">Return Policy</Link><Link to="/page/privacy-policy">Privacy Policy</Link><Link to="/page/faqs">FAQs</Link></div>
+        <div><h4>Follow Us</h4><div className="socials">{[['ig', 'Instagram', 'https://instagram.com'], ['yt', 'YouTube', 'https://youtube.com'], ['pin', 'Pinterest', 'https://pinterest.com'], ['wa', 'WhatsApp', 'https://wa.me/']].map(([n, l, h]) => <a key={n} href={h} aria-label={l} target="_blank" rel="noreferrer noopener"><Icon n={n} /></a>)}</div></div>
+        <div className="signoff-wrap"><div className="signoff">Stay Pretty. Stay Glam.</div><svg viewBox="0 0 220 14" aria-hidden="true"><path d="M2 9C40 2 90 2 150 7s55 2 68-3" fill="none" stroke="#F8C8DC" strokeWidth="2.4" strokeLinecap="round" /></svg></div>
+      </div>
+      <div className="foot-bottom"><div className="container foot-bottom-in"><span>© {new Date().getFullYear()} Glamarc. All rights reserved.</span><span><Link to="/page/terms">Terms &amp; Conditions</Link> &nbsp;|&nbsp; <Link to="/page/privacy-policy">Privacy Policy</Link></span></div></div>
+    </footer>
+  );
+}

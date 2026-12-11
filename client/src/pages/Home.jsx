@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { api, CATEGORIES } from '../lib/api';
+import { sound } from '../lib/sound';
+import { Icon, Petals, Reveal, SectionTitle, Spark } from '../components/Common';
+import ProductCard, { Rail, Skeletons } from '../components/ProductCard';
+
+const REVIEWS = [
+  ['Ananya S.', 'Mumbai', 'The pink crystal earrings are even prettier in person. Packaging felt like a gift already!', '/products/pink-crystal.webp'],
+  ['Riya M.', 'Delhi', 'Quality is unreal for the price. Wore the pendant to a wedding and got compliments all night.', '/products/diamond-pendant.webp'],
+  ['Sneha K.', 'Jaipur', 'Fast delivery, easy return process and the sparkle does not fade. My new favourite store.', '/products/bow-pearl.webp'],
+  ['Pooja V.', 'Bengaluru', 'The rose gold stacking rings go with every single outfit. Lightweight and super chic!', '/products/rings.webp'],
+  ['Meera D.', 'Pune', 'Picked up the sparkle link bracelet for a festive party — total conversation starter all evening.', '/products/bracelet.webp'],
+];
+
+const SLIDES = [
+  { tag: 'New Collection', script: 'Shine in Your Own Way', word: 'Glamarc', sub: ['Timeless Jewellery', 'Endless Elegance'], cta: ['Shop The Collection', '/shop'], img: '/images/hero-banner.webp', fullBg: true, alt: 'Model wearing Glamarc diamond earrings and pendant necklace on pink silk' },
+  { tag: 'Best Sellers', script: 'Loved by Thousands', word: 'Sparkle', sub: ['Rings', 'Earrings', 'Necklaces'], cta: ['Shop Best Sellers', '/shop?sort=popular'], img: '/images/hero-banner-2.webp', fullBg: true, alt: 'Hand wearing diamond bracelet on pink silk' },
+];
+
+function Hero() {
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % SLIDES.length), 7000); return () => clearInterval(t); }, []);
+  const go = (d) => { sound.pop(); setI((x) => (x + d + SLIDES.length) % SLIDES.length); };
+  const s = SLIDES[i];
+  return (
+    <section className={`hero ${s.fullBg ? 'hero-fullbg' : ''}`} aria-roledescription="carousel">
+      {s.fullBg && (
+        <AnimatePresence mode="wait">
+          <motion.img key={'bg' + i} className="hero-bg-img" src={s.img} alt={s.alt} fetchPriority="high" initial={{ opacity: 0, scale: 1.03 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }} />
+        </AnimatePresence>
+      )}
+      <Petals n={9} />
+      <Spark style={{ left: '5%', top: '20%', fontSize: 22 }} /><Spark style={{ left: '47%', top: '10%', fontSize: 16, animationDelay: '.8s' }} /><Spark style={{ right: '5%', top: '34%', fontSize: 26, animationDelay: '1.4s' }} />
+      <button className="hero-arrow l" onClick={() => go(-1)} aria-label="Previous slide"><Icon n="chev" style={{ transform: 'rotate(90deg)' }} /></button>
+      <button className="hero-arrow r" onClick={() => go(1)} aria-label="Next slide"><Icon n="chev" style={{ transform: 'rotate(-90deg)' }} /></button>
+      <div className="container hero-grid">
+        <AnimatePresence mode="wait">
+          <motion.div key={i} className="hero-copy" initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
+            <span className="pill">{s.tag} <b>✦</b></span>
+            <div className="hero-script">{s.script}</div>
+            <h1 className="hero-word">{s.word}</h1>
+            <svg className="swoosh" viewBox="0 0 360 22" aria-hidden="true"><path d="M4 14C70 2 150 2 230 10s100 6 126-2" fill="none" stroke="#4B176D" strokeWidth="3" strokeLinecap="round" /></svg>
+            <p className="hero-sub">{s.sub.map((t, k) => <span key={t}>{k > 0 && <i />}{t}</span>)}</p>
+            <Link to={s.cta[1]} className="btn" onClick={() => sound.chime()}>{s.cta[0]} <Icon n="arrow" width="18" height="18" style={{ stroke: 'currentColor', fill: 'none', strokeWidth: 2 }} /></Link>
+          </motion.div>
+        </AnimatePresence>
+        {!s.fullBg && (
+          <AnimatePresence mode="wait">
+            <motion.div key={'a' + i} className="hero-art" initial={{ opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}>
+              <img src={s.img} alt={s.alt} fetchPriority="high" />
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </div>
+      <div className="hero-dots">{SLIDES.map((_, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} aria-label={`Slide ${k + 1}`} />)}</div>
+    </section>
+  );
+}
+
+const USPS = [
+  ['diamond', 'OVER 4500+', 'DESIGN'],
+  ['truck', 'SAME DAY', 'DISPATCH'],
+  ['shield', 'HIGH QUALITY', 'MATERIAL'],
+  ['refresh', '7 DAYS EXCHANGE', 'AND RETURN'],
+];
+
+const INSTA = [
+  ['/images/hero-model.webp', 'Glamarc diamond earrings & necklace'],
+  ['/images/banner-hand.webp', 'Glamarc diamond tennis bracelet'],
+  ['/products/turquoise-drop.webp', 'Turquoise drop earrings'],
+  ['/products/pink-crystal.webp', 'Pink crystal earrings'],
+  ['/products/diamond-pendant.webp', 'Diamond pendant necklace'],
+  ['/products/sunglasses.webp', 'Rosewood cat-eye sunglasses'],
+  ['/products/gift-box.webp', 'Glamarc blush gift box'],
+];
+
+export default function Home() {
+  const [best, setBest] = useState(null);
+  const [fresh, setFresh] = useState(null);
+
+  useEffect(() => {
+    api.get('/products', { params: { bestseller: 'true', limit: 8, sort: 'popular' } }).then((r) => setBest(r.data.items)).catch(() => setBest([]));
+    api.get('/products', { params: { limit: 8, sort: 'new' } }).then((r) => setFresh(r.data.items)).catch(() => setFresh([]));
+  }, []);
+
+  return (
+    <>
+      <Hero />
+
+      <div className="container">
+        <nav className="cats" aria-label="Categories">
+          {CATEGORIES.map((c, i) => (
+            <motion.div key={c} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.07, duration: 0.6 }}>
+              <Link to={`/shop?category=${c}`} className="cat" onMouseEnter={sound.tink} onClick={() => sound.pop()}><img src={`/images/cat-${c.toLowerCase()}.webp`} alt="" loading="lazy" /><span>{c}</span></Link>
+            </motion.div>
+          ))}
+        </nav>
+      </div>
+
+      <section className="section">
+        <div className="container">
+          <Reveal className="promo promo-banner">
+            <img src="/images/promo-glam.webp" alt="A Little Glam Never Hurts — Elevate your everyday look with Glamarc" loading="lazy" />
+            <Link to="/shop" className="btn promo-cta" onClick={() => sound.pop()}>Explore More →</Link>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <SectionTitle sub="Loved by thousands, for a reason ♡">The Best Sellers</SectionTitle>
+          {best === null ? <Skeletons /> : best.length ? <Rail>{best.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</Rail> : <p className="empty">No products yet. Run <code>npm run seed</code> in /server.</p>}
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <SectionTitle sub="Fresh sparkle, just landed">New Arrivals</SectionTitle>
+          {fresh === null ? <Skeletons /> : <div className="grid-p">{fresh.slice(0, 8).map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</div>}
+          <div style={{ textAlign: 'center', marginTop: '2rem' }}><Link to="/shop" className="btn btn-ghost">View All Jewellery</Link></div>
+        </div>
+      </section>
+
+      <section className="stories-band">
+        <div className="container">
+          <div className="stories-head">
+            <span className="stories-star" aria-hidden="true">✦</span>
+            <h2>Glam Stories</h2>
+            <p>Real words from real glam girls</p>
+          </div>
+          <Rail autoMs={3200}>
+            {REVIEWS.map(([n, c, t, photo]) => (
+              <article key={n} className="story-card">
+                <div className="story-img"><img src={photo} alt={`${n} from ${c}`} loading="lazy" /></div>
+                <div className="story-body">
+                  <div className="story-top">
+                    <b>{n} <span>· {c}</span></b>
+                    <span className="story-stars" aria-label="5 out of 5 stars">★★★★★</span>
+                  </div>
+                  <p>“{t}”</p>
+                </div>
+              </article>
+            ))}
+          </Rail>
+        </div>
+      </section>
+
+      <section className="usp-strip" aria-label="Store highlights">
+        <div className="usp-grid">
+          {USPS.map(([ic, l1, l2]) => (
+            <div key={l1} className="usp-item">
+              <Icon n={ic} />
+              <span>{l1}<br />{l2}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="insta-sec">
+        <div className="container">
+          <a href="https://instagram.com" target="_blank" rel="noreferrer noopener" className="insta-head">
+            FOLLOW US ON INSTAGRAM <Icon n="ig" />
+          </a>
+          <div className="insta-marquee">
+            <div className="insta-track">
+              {[...INSTA, ...INSTA].map(([src, alt], idx) => (
+                <a key={idx} href="https://instagram.com" target="_blank" rel="noreferrer noopener" className="insta-tile" aria-label={alt}>
+                  <img src={src} alt={alt} loading="lazy" />
+                  <span className="insta-ov" aria-hidden="true">
+                    <span className="insta-badge"><Icon n="ig" /> Instagram</span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
