@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errMsg, img, inr } from '../lib/api';
 import { useAuth, useCart, useToast } from '../context/Store';
+import { useTitle } from '../components/Common';
 import ProductCard from '../components/ProductCard';
 
 export default function Account() {
+  useTitle('My Account');
   const { user, setUser, logout } = useAuth();
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') || 'profile';

@@ -1,4 +1,9 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { api, errMsg } from '../lib/api';
+import { useAuth, useToast } from '../context/Store';
+import { sound } from '../lib/sound';
+import { useTitle } from '../components/Common';
 
 const POLICIES = {
   about: {
@@ -26,21 +31,19 @@ const POLICIES = {
   contact: {
     title: 'Contact Us',
     updated: 'We are here to help — Mon to Sat, 10:00 AM – 7:00 PM IST',
-    intro: 'Have a question about sizing, styling, order tracking, bulk gifting, or returns? Reach out to the Glamarc Care Team using any of the channels below.',
+    intro: 'Have a question about sizing, styling, order tracking, bulk gifting, or returns? Send us a message below or reach out directly to the Glamarc Care Team.',
     sections: [
-      ['1. Customer Support', [
+      ['1. Customer Care Channels', [
         'Email: support@glamarc.in (typical response within 4–12 business hours).',
-        'WhatsApp / Phone: +91 00000 00000 (Mon–Sat, 10:00 AM – 7:00 PM IST; closed on national public holidays).',
-        'When writing about an existing order, please include your Order Number (e.g., GLM-XXXX) and registered email or mobile number so we can assist you immediately.',
+        'Instagram DM: @glamarc.in',
+        'Support Hours: Monday through Saturday, 10:00 AM – 7:00 PM IST (closed on national public holidays).',
       ]],
-      ['2. Order, Return & Exchange Help', [
-        'For returns, exchanges, or damaged-item claims, email support@glamarc.in within 7 days of delivery with your Order ID and a 360-degree unboxing video (required for transit damage or missing-item claims).',
+      ['2. Returns, Exchanges & Damaged-Item Claims', [
+        'When writing about an existing order, include your Order Number (e.g., GLM-XXXX) so we can assist immediately.',
+        'For transit-damage or missing-item claims, please attach or share a link to your unedited 360-degree unboxing video within 48 hours of delivery.',
       ]],
-      ['3. Corporate & Wedding Gifting', [
-        'Planning bridesmaid hampers, festive corporate gifts, or bulk event favours? Write to us with your required quantity, budget per box, and delivery date for custom curated pricing and personalised notes.',
-      ]],
-      ['4. Social & Community', [
-        'Tag us on Instagram and YouTube in your Glamarc looks to get featured in Glam Stories.',
+      ['3. Bridesmaid, Festive & Corporate Hampers', [
+        'Planning bulk event favours or customised gift hampers? Use the form on this page with your required quantity, budget per box, and event date for custom pricing.',
       ]],
     ],
   },
@@ -122,7 +125,7 @@ const POLICIES = {
         'Once verified, we will arrange a free reverse pickup and send a brand-new replacement or full refund at zero extra cost to you.',
       ]],
       ['5. How to Request a Return or Exchange', [
-        'Step 1: Email support@glamarc.in or message our WhatsApp support with your Order Number, item name, reason for return/exchange, and photos (or unboxing video for damaged items).',
+        'Step 1: Email support@glamarc.in or submit the Contact Us form with your Order Number, item name, reason for return/exchange, and photos (or unboxing video for damaged items).',
         'Step 2: Our team reviews and approves eligible requests within 24–48 business hours and schedules a reverse pickup from your delivery address.',
         'Step 3: Pack the jewellery securely in its original Glamarc box and outer protective parcel before handing it to the pickup executive. Always collect a pickup receipt or digital confirmation.',
       ]],
@@ -173,8 +176,8 @@ const POLICIES = {
         'Payment signatures are cryptographically verified on our server before marking any order paid, and order totals are always computed from our server-side product database.',
       ]],
       ['4. Cookies & Local Storage', [
-        'We use a secure, httpOnly authentication cookie to keep you signed in safely and protect your account from cross-site scripting (XSS) and CSRF attacks.',
-        'We use browser localStorage strictly for lightweight preferences such as your guest shopping bag (before login), sound mute preference, and intro splash session state.',
+        'We use secure, httpOnly authentication and refresh cookies to keep you signed in safely and protect your account from cross-site scripting (XSS) and CSRF attacks.',
+        'We use browser localStorage strictly for lightweight preferences such as your guest shopping bag (before login), sound mute preference, cookie notice acknowledgement, and intro splash session state.',
         'We do not sell your browsing behaviour to third-party ad networks.',
       ]],
       ['5. How & With Whom We Share Information', [
@@ -186,7 +189,7 @@ const POLICIES = {
       ]],
       ['6. Data Security Measures', [
         'Passwords are salted and hashed using bcrypt (cost factor 12) and are never stored in plain text.',
-        'We enforce strict Content Security Policy (CSP) headers, HTTPS encryption in production, rate limiting on authentication and order endpoints, input validation, and account lockout protection against brute-force attempts.',
+        'We enforce strict Content Security Policy (CSP) headers, HTTPS encryption in production, rotating refresh tokens, rate limiting on authentication and order endpoints, input validation, and account lockout protection against brute-force attempts.',
       ]],
       ['7. Data Retention', [
         'We retain your account and order records for as long as your account remains active or as required to fulfil orders, resolve disputes, honour returns, and meet Indian statutory tax/accounting retention periods (typically up to 8 years for GST/invoice records).',
@@ -297,20 +300,99 @@ const FAQ_GROUPS = [
     items: [
       ['Do you have any discount codes for new shoppers?', 'Yes! Use code GLAM10 for 10% OFF on orders above ₹499, or WELCOME100 for flat ₹100 OFF on orders above ₹799 at checkout.'],
       ['Does Glamarc come in gift-ready packaging?', 'Every single order arrives in our signature blush pink Glamarc keepsake box, ready to gift straight out of the parcel. We also offer curated Glam Gift Boxes in our Gifts category.'],
-      ['Can I place a bulk order for weddings or corporate gifting?', 'Absolutely! Reach out via support@glamarc.in with your quantity, preferred pieces, and event date for special bulk pricing and custom gift notes.'],
+      ['Can I place a bulk order for weddings or corporate gifting?', 'Absolutely! Use our Contact Us form with your quantity, preferred pieces, and event date for special bulk pricing and custom gift notes.'],
     ],
   },
   {
     group: '6. Account & Customer Support',
     items: [
       ['Do I need an account to browse or add to cart?', 'You can browse and build your shopping bag as a guest — your items will automatically merge into your account when you log in or sign up at checkout.'],
-      ['How do I contact Glamarc customer care?', 'Email us at support@glamarc.in or message us on WhatsApp (+91 00000 00000) Monday through Saturday, 10:00 AM – 7:00 PM IST.'],
+      ['How do I contact Glamarc customer care?', 'Send a message directly on our Contact Us page or email support@glamarc.in Monday through Saturday, 10:00 AM – 7:00 PM IST.'],
     ],
   },
 ];
 
+function ContactForm() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [f, setF] = useState({
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    orderNo: '',
+    subject: 'Order Inquiry',
+    message: '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [sentId, setSentId] = useState('');
+  const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await api.post('/contact', f);
+      sound.chime();
+      setSentId(r.data.ticketId);
+      setF((cur) => ({ ...cur, orderNo: '', message: '' }));
+      toast.ok('Message sent ✦');
+    } catch (er) {
+      toast.err(errMsg(er));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <form className="panel" onSubmit={submit} style={{ marginBottom: '1.4rem' }}>
+      <h2 style={{ fontSize: '1.4rem', marginBottom: '.8rem', color: 'var(--navy)' }}>Send Us a Message</h2>
+      {sentId && (
+        <p style={{ background: '#d8f5e3', color: '#146c3a', padding: '.75rem 1rem', borderRadius: 12, fontSize: '.9rem', marginTop: 0 }}>
+          ✓ Thank you! Your inquiry has been logged (Ref: <b>#{String(sentId).slice(-6).toUpperCase()}</b>). Our team will reply within 4–12 business hours.
+        </p>
+      )}
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="cf-name">Your Name</label>
+          <input id="cf-name" required minLength={2} maxLength={80} value={f.name} onChange={on('name')} autoComplete="name" />
+        </div>
+        <div className="field">
+          <label htmlFor="cf-email">Email Address</label>
+          <input id="cf-email" type="email" required maxLength={120} value={f.email} onChange={on('email')} autoComplete="email" />
+        </div>
+      </div>
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="cf-phone">Mobile Number (optional)</label>
+          <input id="cf-phone" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" placeholder="10-digit mobile" value={f.phone} onChange={on('phone')} autoComplete="tel" />
+        </div>
+        <div className="field">
+          <label htmlFor="cf-order">Order Number (optional)</label>
+          <input id="cf-order" maxLength={32} placeholder="e.g. GLM-20261212-XXXXX" value={f.orderNo} onChange={on('orderNo')} />
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="cf-sub">Topic</label>
+        <select id="cf-sub" value={f.subject} onChange={on('subject')}>
+          <option>Order Inquiry</option>
+          <option>Return or Exchange Request</option>
+          <option>Customised Gift Hampers / Bulk Order</option>
+          <option>Product &amp; Sizing Question</option>
+          <option>Feedback or Collaboration</option>
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="cf-msg">Message</label>
+        <textarea id="cf-msg" rows={4} required minLength={10} maxLength={2000} placeholder="Tell us how we can help…" value={f.message} onChange={on('message')} />
+      </div>
+      <button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send Message →'}</button>
+    </form>
+  );
+}
+
 export function StaticPage() {
   const { slug } = useParams();
+  const titleText = slug === 'faqs' ? 'Frequently Asked Questions' : POLICIES[slug]?.title || 'Page Not Found';
+  useTitle(titleText);
 
   if (slug === 'faqs') {
     return (
@@ -360,6 +442,7 @@ export function StaticPage() {
         <Link className={`chip ${slug === 'terms' ? 'on' : ''}`} to="/page/terms">Terms &amp; Conditions</Link>
         <Link className="chip" to="/page/faqs">FAQs</Link>
       </div>
+      {slug === 'contact' && <ContactForm />}
       <article className="panel policy-body">
         <p className="policy-intro">{p.intro}</p>
         {p.sections.map(([heading, paras]) => (
@@ -382,6 +465,7 @@ export function StaticPage() {
 }
 
 export function NotFound() {
+  useTitle('Page Not Found');
   return (
     <div className="page container" style={{ textAlign: 'center', padding: '4rem 0' }}>
       <div className="script" style={{ fontSize: '5rem', color: 'var(--berry)' }}>Oops ✦</div>
@@ -392,20 +476,100 @@ export function NotFound() {
 }
 
 const POSTS = [
-  ['5 Ways to Style Pearl Earrings', 'From brunch to wedding season - how to wear pearls without looking dated.', 'earrings'],
-  ['How to Care for Your Jewellery', 'Keep the sparkle: store, clean and wear your pieces the right way.', 'necklaces'],
-  ['Gifting Guide: Under ₹1,500', 'Thoughtful, pretty and budget friendly gifts she will actually wear.', 'gifts'],
+  {
+    slug: 'style-pearl-earrings',
+    title: '5 Ways to Style Pearl Earrings',
+    summary: 'From brunch to wedding season — how to wear pearls without looking dated.',
+    cat: 'earrings',
+    shopTo: '/shop?category=Earrings',
+    readTime: '3 min read',
+    body: [
+      'Pearls have officially moved out of the heirloom locker and into everyday Indian wardrobes. The secret to making pearls feel fresh is pairing their soft lustre with crisp, modern textures.',
+      '1. Crisp White Shirt & Denim: Let bow-accented pearl drop earrings peek beneath softly tucked hair for an effortless coffee-run or office look.',
+      '2. Monochrome Kurta Sets: Pair rose-gold pearl drops with pastel chikankari or organza kurtas — skipping a heavy neckpiece keeps the focus clean and editorial.',
+      '3. Sleek Low Bun for Cocktail Nights: Combine pearl-and-crystal drops with an off-shoulder blouse or satin saree for timeless evening drama.',
+      '4. Layered with Dainty Studs: If you have multiple piercings, anchor a pearl drop on the first lobe and add tiny crystal studs up the ear.',
+      '5. Soft Brunch Pastels: Blush, lilac, and butter-yellow dresses bring out the warm undertones of Glamarc’s skin-friendly pearl silhouettes.',
+    ],
+  },
+  {
+    slug: 'jewellery-care-guide',
+    title: 'How to Care for Your Jewellery',
+    summary: 'Keep the sparkle: store, clean and wear your pieces the right way.',
+    cat: 'necklaces',
+    shopTo: '/shop?category=Necklaces',
+    readTime: '4 min read',
+    body: [
+      'Even anti-tarnish 18K gold, rose-gold, and rhodium finishes stay brighter for years when given thirty seconds of post-wear care.',
+      'Follow the "Last On, First Off" Rule: Apply your moisturizer, sunscreen, hairspray, and perfume first — let them dry for two minutes before clasping on your pendant or bracelet.',
+      'Wipe After Every Wear: Gently buff pieces with a dry, lint-free microfibre cloth before putting them away to remove natural skin oils and humidity.',
+      'Store Separately in Your Blush Box: Keep chains clasped so they never tangle, and store each piece in its cushioned Glamarc keepsake box away from bathroom steam.',
+      'Avoid Chlorine & Harsh Cleaners: Remove rings and bracelets before swimming, gym workouts, or using household cleaning sprays.',
+    ],
+  },
+  {
+    slug: 'gifting-guide-under-1500',
+    title: 'Gifting Guide: Under ₹1,500',
+    summary: 'Thoughtful, pretty and budget-friendly gifts she will actually wear.',
+    cat: 'gifts',
+    shopTo: '/shop?category=Gifts',
+    readTime: '3 min read',
+    body: [
+      'Great gifting is less about guessing exact ring sizes and more about choosing versatile pieces wrapped with intention.',
+      'For the Minimalist Best Friend: Anti-tarnish silver loop earrings or glossy dainty pendants she can layer with her everyday watch.',
+      'For Bridesmaids & Sisters: Blush bow pearl earrings or pink crystal drops that transition seamlessly from mehendi mornings to dinner dates.',
+      'For Milestone Birthdays: Our curated Glam Gift Box — Blush Edition arrives ribbon-wrapped and ready to hand over without needing extra wrapping paper.',
+      'Pro Tip:Orders above ₹999 ship free across India, and you can use code GLAM10 at checkout for an instant 10% off.',
+    ],
+  },
 ];
+
 export function Blog() {
+  useTitle('The Glam Journal');
   return (
     <div className="page container">
       <h1 className="page-title">The Glam Journal</h1>
       <div className="grid-p" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))' }}>
-        {POSTS.map(([t, d, c]) => (
-          <article className="pcard" key={t}><div className="pimg" style={{ aspectRatio: '16/10' }}><img src={`/images/cat-${c}.webp`} alt="" style={{ objectFit: 'cover', padding: 0 }} /></div>
-            <div className="pinfo"><h3 style={{ margin: '.3rem 0' }}>{t}</h3><p style={{ color: 'var(--ink-soft)', fontSize: '.92rem' }}>{d}</p><Link className="btn btn-sm btn-ghost" to="/shop">Shop the look</Link></div></article>
+        {POSTS.map((p) => (
+          <article className="pcard" key={p.slug}>
+            <Link to={`/blog/${p.slug}`} className="pimg" style={{ aspectRatio: '16/10' }}>
+              <img src={`/images/cat-${p.cat}.webp`} alt={p.title} style={{ objectFit: 'cover', padding: 0 }} loading="lazy" />
+            </Link>
+            <div className="pinfo">
+              <small style={{ color: 'var(--ink-soft)' }}>{p.readTime}</small>
+              <h2 style={{ margin: '.25rem 0', fontSize: '1.15rem' }}><Link to={`/blog/${p.slug}`}>{p.title}</Link></h2>
+              <p style={{ color: 'var(--ink-soft)', fontSize: '.9rem' }}>{p.summary}</p>
+              <Link className="btn btn-sm btn-ghost" to={`/blog/${p.slug}`}>Read Article →</Link>
+            </div>
+          </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+export function BlogPost() {
+  const { slug } = useParams();
+  const post = POSTS.find((p) => p.slug === slug);
+  useTitle(post?.title || 'Journal');
+  if (!post) return <NotFound />;
+  return (
+    <div className="page container policy-wrap">
+      <p style={{ fontSize: '.86rem', color: 'var(--ink-soft)' }}><Link to="/">Home</Link> / <Link to="/blog">The Glam Journal</Link> / {post.title}</p>
+      <h1 className="page-title" style={{ marginBottom: '.4rem' }}>{post.title}</h1>
+      <p className="policy-meta">{post.readTime} · Glamarc Editorial</p>
+      <article className="panel policy-body">
+        <div style={{ borderRadius: 18, overflow: 'hidden', maxHeight: 300 }}>
+          <img src={`/images/cat-${post.cat}.webp`} alt={post.title} style={{ width: '100%', height: 280, objectFit: 'cover' }} />
+        </div>
+        {post.body.map((para, idx) => (
+          <p key={idx} style={{ margin: 0, lineHeight: 1.75, color: 'var(--ink)' }}>{para}</p>
+        ))}
+        <div style={{ paddingTop: '.6rem' }}>
+          <Link className="btn btn-sm" to={post.shopTo}>Shop the Look →</Link>
+          <Link className="btn btn-ghost btn-sm" to="/blog" style={{ marginLeft: '.6rem' }}>← All Articles</Link>
+        </div>
+      </article>
     </div>
   );
 }

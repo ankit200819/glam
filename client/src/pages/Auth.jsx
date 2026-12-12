@@ -4,10 +4,11 @@ import { motion } from 'framer-motion';
 import { errMsg } from '../lib/api';
 import { useAuth, useToast } from '../context/Store';
 import { sound } from '../lib/sound';
-import { Petals } from '../components/Common';
+import { Petals, useTitle } from '../components/Common';
 
 function AuthForm({ mode }) {
   const isReg = mode === 'register';
+  useTitle(isReg ? 'Create Account' : 'Login');
   const { user, login, register } = useAuth();
   const toast = useToast();
   const nav = useNavigate();

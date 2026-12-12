@@ -3493,3 +3493,10 @@ body {
   .hamper-copy h3 { font-size: 2.1rem; }
   .hamper-copy p { font-size: .88rem; margin-bottom: .75rem; }
 }
+
+/* Accessibility skip-link & cookie notice */
+.skip-link { position: fixed; top: -100px; left: 1rem; z-index: 2000; background: var(--navy); color: var(--cream); padding: .6rem 1.1rem; border-radius: 99px; font-weight: 600; transition: top .2s; }
+.skip-link:focus { top: 1rem; }
+.cookie-bar { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 800; width: min(92vw, 620px); background: var(--cream); color: var(--navy); border: 1px solid var(--line); border-radius: 18px; padding: .75rem 1rem; box-shadow: var(--shadow-l); display: flex; align-items: center; justify-content: space-between; gap: .8rem; font-size: .85rem; }
+.cookie-bar a { color: var(--navy); text-decoration: underline; font-weight: 500; }
+@media (max-width: 900px) { .cookie-bar { bottom: 5.4rem; flex-wrap: wrap; } }

@@ -3,17 +3,29 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup } from 'framer-motion';
 import { useAuth } from './context/Store';
 import { BottomNav, CartDrawer, Footer, Header } from './components/Layout';
-import { SparkleCursor } from './components/Common';
+import { CookieNotice, ErrorBoundary, SparkleCursor } from './components/Common';
 import Intro from './components/Intro';
 import Home from './pages/Home';
-import Shop from './pages/Shop';
-import ProductPage from './pages/ProductPage';
-import { CartPage, Checkout, OrderPage } from './pages/Checkout';
-import { Login, Register } from './pages/Auth';
-import Account from './pages/Account';
-import { NotFound, StaticPage, Blog } from './pages/Static';
 
+const Shop = lazy(() => import('./pages/Shop'));
+const ProductPage = lazy(() => import('./pages/ProductPage'));
+const CartPage = lazy(() => import('./pages/Checkout').then((m) => ({ default: m.CartPage })));
+const Checkout = lazy(() => import('./pages/Checkout').then((m) => ({ default: m.Checkout })));
+const OrderPage = lazy(() => import('./pages/Checkout').then((m) => ({ default: m.OrderPage })));
+const Login = lazy(() => import('./pages/Auth').then((m) => ({ default: m.Login })));
+const Register = lazy(() => import('./pages/Auth').then((m) => ({ default: m.Register })));
+const Account = lazy(() => import('./pages/Account'));
+const StaticPage = lazy(() => import('./pages/Static').then((m) => ({ default: m.StaticPage })));
+const Blog = lazy(() => import('./pages/Static').then((m) => ({ default: m.Blog })));
+const BlogPost = lazy(() => import('./pages/Static').then((m) => ({ default: m.BlogPost })));
+const NotFound = lazy(() => import('./pages/Static').then((m) => ({ default: m.NotFound })));
 const Admin = lazy(() => import('./pages/admin/Admin'));
+
+const PageLoader = () => (
+  <div className="page container" style={{ textAlign: 'center', color: 'var(--ink-soft)' }} aria-live="polite">
+    Loading…
+  </div>
+);
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -24,7 +36,7 @@ function ScrollTop() {
 export function RequireAuth({ admin = false }) {
   const { user, ready, isAdmin } = useAuth();
   const loc = useLocation();
-  if (!ready) return <div className="page container" style={{ textAlign: 'center' }}>Loading…</div>;
+  if (!ready) return <PageLoader />;
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname + loc.search }} replace />;
   if (admin && !isAdmin) return <Navigate to="/" replace />;
   return <Outlet />;
@@ -34,11 +46,17 @@ function Shell({ introDone }) {
   const loc = useLocation();
   return (
     <>
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <Header showLogo={introDone} />
-      <main key={loc.pathname} className="page-fade"><Outlet /></main>
+      <main id="main-content" key={loc.pathname} className="page-fade">
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
+      </main>
       <Footer />
       <CartDrawer />
       <BottomNav />
+      <CookieNotice />
     </>
   );
 }
@@ -53,31 +71,34 @@ export default function App() {
   }, []);
 
   return (
-    <LayoutGroup>
-      <SparkleCursor />
-      <ScrollTop />
-      <AnimatePresence>{showIntro && <Intro onDone={done} />}</AnimatePresence>
-      <Routes>
-        <Route element={<Shell introDone={introDone} />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/shop" element={<Shop />} />
-          <Route path="/product/:slug" element={<ProductPage />} />
-          <Route path="/blog" element={<Blog />} />
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/page/:slug" element={<StaticPage />} />
-          <Route element={<RequireAuth />}>
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="/order/:id" element={<OrderPage />} />
-            <Route path="/account" element={<Account />} />
+    <ErrorBoundary>
+      <LayoutGroup>
+        <SparkleCursor />
+        <ScrollTop />
+        <AnimatePresence>{showIntro && <Intro onDone={done} />}</AnimatePresence>
+        <Routes>
+          <Route element={<Shell introDone={introDone} />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/product/:slug" element={<ProductPage />} />
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/page/:slug" element={<StaticPage />} />
+            <Route element={<RequireAuth />}>
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/order/:id" element={<OrderPage />} />
+              <Route path="/account" element={<Account />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
           </Route>
-          <Route path="*" element={<NotFound />} />
-        </Route>
-        <Route element={<RequireAuth admin />}>
-          <Route path="/admin/*" element={<Suspense fallback={<div className="page container">Loading admin…</div>}><Admin /></Suspense>} />
-        </Route>
-      </Routes>
-    </LayoutGroup>
+          <Route element={<RequireAuth admin />}>
+            <Route path="/admin/*" element={<Suspense fallback={<PageLoader />}><Admin /></Suspense>} />
+          </Route>
+        </Routes>
+      </LayoutGroup>
+    </ErrorBoundary>
   );
 }

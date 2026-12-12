@@ -4,10 +4,38 @@ export const API_ORIGIN = import.meta.env.VITE_API_URL || '';
 
 export const api = axios.create({
   baseURL: `${API_ORIGIN}/api`,
-  withCredentials: true, // httpOnly auth cookie
+  withCredentials: true, // httpOnly auth + refresh cookies
   headers: { 'X-Requested-With': 'XMLHttpRequest' }, // CSRF header expected by server
   timeout: 20000,
 });
+
+// Silent refresh interceptor: if an access token expires mid-session, refresh once and retry
+let refreshing = null;
+api.interceptors.response.use(
+  (res) => res,
+  async (err) => {
+    const cfg = err?.config;
+    const url = cfg?.url || '';
+    if (
+      err?.response?.status === 401 &&
+      cfg &&
+      !cfg._retried &&
+      !url.includes('/auth/login') &&
+      !url.includes('/auth/register') &&
+      !url.includes('/auth/refresh')
+    ) {
+      cfg._retried = true;
+      try {
+        refreshing = refreshing || api.post('/auth/refresh').finally(() => { refreshing = null; });
+        await refreshing;
+        return api(cfg);
+      } catch {
+        // Refresh failed -> fall through to original 401
+      }
+    }
+    return Promise.reject(err);
+  }
+);
 
 export const errMsg = (e) =>
   e?.response?.data?.details?.[0]?.message ||

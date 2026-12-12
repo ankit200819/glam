@@ -4,11 +4,61 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F4ECDF" />
-    <meta name="description" content="Glamarc - Timeless jewellery, endless elegance. Shop rings, earrings, necklaces, bracelets, sunglasses & gifts." />
+    <meta name="description" content="Glamarc — Timeless jewellery, endless elegance. Shop anti-tarnish rings, earrings, glossy pendants, bracelets, UV400 sunglasses & luxury gift hampers across India." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://glamarc.in/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Glamarc" />
+    <meta property="og:title" content="Glamarc | Shine in Your Own Way" />
+    <meta property="og:description" content="Timeless Jewellery • Endless Elegance. Shop rings, earrings, pendants, bracelets, sunglasses & curated gift hampers." />
+    <meta property="og:url" content="https://glamarc.in/" />
+    <meta property="og:image" content="https://glamarc.in/images/hero-banner.webp" />
+    <meta property="og:locale" content="en_IN" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Glamarc | Shine in Your Own Way" />
+    <meta name="twitter:description" content="Timeless Jewellery • Endless Elegance. Free shipping above ₹999 & easy 7-day returns." />
+    <meta name="twitter:image" content="https://glamarc.in/images/hero-banner.webp" />
+
     <link rel="icon" type="image/png" href="/images/favicon.png" />
+    <link rel="apple-touch-icon" href="/images/favicon.png" />
     <link rel="preload" href="/fonts/Runomic.otf" as="font" type="font/otf" crossorigin />
     <link rel="preload" href="/images/logo.png" as="image" />
     <title>Glamarc | Shine in Your Own Way</title>
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "JewelryStore",
+            "name": "Glamarc",
+            "url": "https://glamarc.in",
+            "logo": "https://glamarc.in/images/logo.png",
+            "image": "https://glamarc.in/images/hero-banner.webp",
+            "description": "Contemporary anti-tarnish Indian jewellery store — rings, earrings, necklaces, bracelets, sunglasses & luxury gift hampers.",
+            "priceRange": "₹₹",
+            "currenciesAccepted": "INR",
+            "paymentAccepted": "UPI, Credit Card, Debit Card, Netbanking, Cash on Delivery",
+            "sameAs": ["https://www.instagram.com/glamarc.in"]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Glamarc",
+            "url": "https://glamarc.in",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://glamarc.in/shop?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

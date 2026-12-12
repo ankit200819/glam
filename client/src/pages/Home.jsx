@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api, CATEGORIES } from '../lib/api';
 import { sound } from '../lib/sound';
-import { Icon, Petals, Reveal, SectionTitle, Spark } from '../components/Common';
+import { Icon, Petals, Reveal, SectionTitle, Spark, useTitle } from '../components/Common';
 import ProductCard, { Rail, Skeletons } from '../components/ProductCard';
 
 const REVIEWS = [
@@ -77,6 +77,7 @@ const INSTA = [
 ];
 
 export default function Home() {
+  useTitle('');
   const [best, setBest] = useState(null);
   const [fresh, setFresh] = useState(null);
   const [hampers, setHampers] = useState(null);

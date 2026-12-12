@@ -4,7 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { api, errMsg, img, inr, loadRazorpay } from '../lib/api';
 import { useAuth, useCart, useConfig, useToast } from '../context/Store';
 import { sound } from '../lib/sound';
-import { Modal } from '../components/Common';
+import { Modal, useTitle } from '../components/Common';
 
 function useQuote(items, code) {
   const [q, setQ] = useState(null);
@@ -42,6 +42,7 @@ function Summary({ q, subtotal, coupon, setCoupon, err }) {
 }
 
 export function CartPage() {
+  useTitle('Your Bag');
   const { items, setQty, remove, subtotal, refresh } = useCart();
   const [coupon, setCoupon] = useState('');
   const { q, err } = useQuote(items, coupon);
@@ -54,7 +55,7 @@ export function CartPage() {
           <div className="panel">
             {items.map((i) => (
               <div className="citem" key={i.product._id}>
-                <img src={img(i.product.images?.[0])} alt="" />
+                <img src={img(i.product.images?.[0])} alt={i.product.name} />
                 <div><h4><Link to={`/product/${i.product.slug}`}>{i.product.name}</Link></h4><div className="price-font">{inr(i.product.price)}</div>
                   <div className="qty"><button aria-label="Decrease" onClick={() => setQty(i.product._id, i.qty - 1)}>−</button><span>{i.qty}</span><button aria-label="Increase" onClick={() => setQty(i.product._id, i.qty + 1)}>+</button></div></div>
                 <div style={{ textAlign: 'right' }}><div className="price-font">{inr(i.product.price * i.qty)}</div><button className="rm" onClick={() => remove(i.product._id)}>Remove</button></div>
@@ -72,6 +73,7 @@ const blank = { name: '', phone: '', line1: '', line2: '', city: '', state: '', 
 const STATES = ['Andhra Pradesh', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Other'];
 
 export function Checkout() {
+  useTitle('Checkout');
   const { user, setUser } = useAuth();
   const { items, subtotal, clear, refresh } = useCart();
   const cfg = useConfig();
@@ -188,6 +190,7 @@ export function Checkout() {
 }
 
 export function OrderPage() {
+  useTitle('Order Tracking');
   const { id } = useParams();
   const [o, setO] = useState(null);
   const [err, setErr] = useState(false);
@@ -205,7 +208,7 @@ export function OrderPage() {
         {o.trackingNote && <p style={{ color: 'var(--ink-soft)' }}>{o.trackingNote}</p>}
       </div>
       <div className="panel">
-        {o.items.map((i) => <div className="citem" key={i.product + i.name} style={{ gridTemplateColumns: '64px 1fr auto' }}><img src={img(i.image)} alt="" style={{ width: 64, height: 64 }} /><div><b>{i.name}</b><div style={{ color: 'var(--ink-soft)' }}>Qty {i.qty}</div></div><span className="price-font">{inr(i.price * i.qty)}</span></div>)}
+        {o.items.map((i) => <div className="citem" key={i.product + i.name} style={{ gridTemplateColumns: '64px 1fr auto' }}><img src={img(i.image)} alt={i.name} style={{ width: 64, height: 64 }} /><div><b>{i.name}</b><div style={{ color: 'var(--ink-soft)' }}>Qty {i.qty}</div></div><span className="price-font">{inr(i.price * i.qty)}</span></div>)}
         <div className="sum-row"><span>Subtotal</span><span>{inr(o.itemsPrice)}</span></div>
         {o.discount > 0 && <div className="sum-row"><span>Discount {o.couponCode && `(${o.couponCode})`}</span><span>− {inr(o.discount)}</span></div>}
         <div className="sum-row"><span>Shipping</span><span>{o.shippingPrice ? inr(o.shippingPrice) : 'FREE'}</span></div>

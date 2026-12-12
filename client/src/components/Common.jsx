@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { api, errMsg } from '../lib/api';
-import { sound } from '../lib/sound';
-import { useConfig, useToast } from '../context/Store';
 
 /* ---------- icons ---------- */
 const P = {
@@ -37,6 +35,13 @@ export const Icon = ({ n, ...rest }) => (
 export const Spark = ({ className = '', style }) => (
   <span className={`twinkle ${className}`} style={style} aria-hidden="true">✦</span>
 );
+
+/* ---------- dynamic document title ---------- */
+export function useTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} | Glamarc` : 'Glamarc | Shine in Your Own Way';
+  }, [title]);
+}
 
 /* ---------- scroll progress ---------- */
 export function ScrollBar() {
@@ -109,43 +114,6 @@ export function SparkleCursor() {
   return <canvas ref={ref} className="cursor-canvas" aria-hidden="true" />;
 }
 
-/* ---------- newsletter ---------- */
-export function Newsletter() {
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    try { const r = await api.post('/newsletter', { email }); sound.chime(); toast.ok(r.data.message); setEmail(''); }
-    catch (er) { toast.err(errMsg(er)); }
-    setBusy(false);
-  };
-  return (
-    <Reveal className="club">
-      <img src="/images/giftbox.webp" alt="" loading="lazy" />
-      <div className="club-copy">
-        <div className="script">Join the Glam Club ♡</div>
-        <p style={{ margin: '.3rem 0 0', color: 'var(--ink-soft)' }}>Get exclusive offers, new arrivals &amp; more!</p>
-        <form className="club-form" onSubmit={submit}>
-          <input type="email" required placeholder="Enter your email address" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" />
-          <button className="btn" disabled={busy}>Subscribe <Icon n="arrow" width="18" height="18" style={{ stroke: 'currentColor', fill: 'none', strokeWidth: 2 }} /></button>
-        </form>
-      </div>
-    </Reveal>
-  );
-}
-
-export function TrustBar() {
-  const { freeShippingMin } = useConfig();
-  const items = [['truck', 'Free Shipping', `On Orders Above ₹${freeShippingMin}`], ['shield', 'Secure Payments', '100% Secure & Reliable'], ['headset', '24/7 Support', "We're Here to Help"], ['refresh', 'Easy Returns', 'Hassle-Free Returns']];
-  return (
-    <Reveal className="trust">
-      {items.map(([i, t, s]) => (<div key={t}><Icon n={i} /><span><b>{t}</b>{s}</span></div>))}
-    </Reveal>
-  );
-}
-
 export function Stars({ rating, count }) {
   const short = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.0', '')}k` : n);
   return <div className="rate"><i>★</i> {Number(rating || 0).toFixed(1)} ({short(count || 0)})</div>;
@@ -159,10 +127,54 @@ export function Modal({ children, onClose }) {
     return () => { removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [onClose]);
   return (
-    <motion.div className="modal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <motion.div className="modal" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div className="modal-box" initial={{ y: 40, scale: 0.96 }} animate={{ y: 0, scale: 1 }} exit={{ y: 30, opacity: 0 }} transition={{ type: 'spring', damping: 24, stiffness: 260 }}>
         {children}
       </motion.div>
     </motion.div>
   );
+}
+
+/* ---------- Cookie Notice ---------- */
+export function CookieNotice() {
+  const [visible, setVisible] = useState(() => {
+    try { return !localStorage.getItem('glam_cookie_ok'); } catch { return false; }
+  });
+  if (!visible) return null;
+  const accept = () => {
+    try { localStorage.setItem('glam_cookie_ok', '1'); } catch { /* ignore */ }
+    setVisible(false);
+  };
+  return (
+    <div className="cookie-bar" role="region" aria-label="Cookie notice">
+      <span>We use essential cookies to keep your bag and account secure. <Link to="/page/privacy-policy">Privacy Policy</Link></span>
+      <button className="btn btn-sm" onClick={accept}>Got it</button>
+    </div>
+  );
+}
+
+/* ---------- Branded 500 Error Boundary ---------- */
+export class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="page container" style={{ textAlign: 'center', padding: '4rem 1rem' }} role="alert">
+        <div className="script" style={{ fontSize: '4.2rem', color: 'var(--navy)' }}>Something tangled ✦</div>
+        <p style={{ color: 'var(--ink-soft)', maxWidth: 460, margin: '.5rem auto 1.4rem' }}>
+          An unexpected error interrupted this page. Your shopping bag is safe — reload to continue sparkling.
+        </p>
+        <div style={{ display: 'flex', gap: '.7rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button className="btn" onClick={() => location.reload()}>Reload Page</button>
+          <a className="btn btn-ghost" href="/">Back to Home</a>
+        </div>
+      </div>
+    );
+  }
 }

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api, CATEGORIES } from '../lib/api';
 import { sound } from '../lib/sound';
-import { Icon } from '../components/Common';
+import { Icon, useTitle } from '../components/Common';
 import ProductCard, { Skeletons } from '../components/ProductCard';
 
 const SORTS = [['new', 'Newest'], ['popular', 'Most Popular'], ['price-asc', 'Price: Low to High'], ['price-desc', 'Price: High to Low'], ['discount', 'Biggest Discount']];
@@ -13,6 +13,7 @@ export default function Shop() {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const q = sp.get('q') || '', category = sp.get('category') || '', sort = sp.get('sort') || 'new', page = Number(sp.get('page') || 1);
+  useTitle(q ? `Search: ${q}` : category || 'Shop All Jewellery');
   const [min, setMin] = useState(sp.get('minPrice') || '');
   const [max, setMax] = useState(sp.get('maxPrice') || '');
 

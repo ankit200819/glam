@@ -3,15 +3,16 @@ import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api, CATEGORIES, errMsg, img, inr } from '../../lib/api';
 import { useAuth, useToast } from '../../context/Store';
-import { Modal } from '../../components/Common';
+import { Modal, useTitle } from '../../components/Common';
 
 export default function Admin() {
+  useTitle('Admin Dashboard');
   const { logout } = useAuth();
   return (
     <div className="admin">
       <aside className="admin-side">
         <Link to="/"><img src="/images/logo.png" alt="Glamarc" /></Link>
-        {[['', 'Dashboard'], ['products', 'Products'], ['orders', 'Orders'], ['coupons', 'Coupons'], ['users', 'Customers'], ['subscribers', 'Glam Club']].map(([p, l]) => <NavLink key={p} end={p === ''} to={`/admin/${p}`}>{l}</NavLink>)}
+        {[['', 'Dashboard'], ['products', 'Products'], ['orders', 'Orders'], ['coupons', 'Coupons'], ['users', 'Customers'], ['messages', 'Messages'], ['subscribers', 'Glam Club']].map(([p, l]) => <NavLink key={p} end={p === ''} to={`/admin/${p}`}>{l}</NavLink>)}
         <div className="admin-spacer" />
         <Link to="/">← View store</Link>
         <button style={{ textAlign: 'left', padding: '.7rem 1rem' }} onClick={logout}>Logout</button>
@@ -23,6 +24,7 @@ export default function Admin() {
           <Route path="orders" element={<Orders />} />
           <Route path="coupons" element={<Coupons />} />
           <Route path="users" element={<Users />} />
+          <Route path="messages" element={<Messages />} />
           <Route path="subscribers" element={<Subscribers />} />
         </Routes>
       </main>
@@ -75,7 +77,7 @@ function Products() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.8rem' }}><h1 className="page-title">Products</h1><button className="btn" onClick={() => setEdit({ ...emptyP })}>+ Add product</button></div>
       <div className="tbl-wrap"><table><thead><tr><th /><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th /></tr></thead>
         <tbody>{(d?.items || []).map((p) => (
-          <tr key={p._id}><td><img src={img(p.images?.[0])} alt="" /></td><td>{p.name}</td><td>{p.category}</td><td>{inr(p.price)} <s style={{ color: 'var(--ink-soft)' }}>{inr(p.mrp)}</s></td><td style={{ color: p.stock < 6 ? '#c0143c' : undefined }}>{p.stock}</td><td><span className={`status ${p.isActive ? 'paid' : 'cancelled'}`}>{p.isActive ? 'active' : 'hidden'}</span></td>
+          <tr key={p._id}><td><img src={img(p.images?.[0])} alt={p.name} /></td><td>{p.name}</td><td>{p.category}</td><td>{inr(p.price)} <s style={{ color: 'var(--ink-soft)' }}>{inr(p.mrp)}</s></td><td style={{ color: p.stock < 6 ? '#c0143c' : undefined }}>{p.stock}</td><td><span className={`status ${p.isActive ? 'paid' : 'cancelled'}`}>{p.isActive ? 'active' : 'hidden'}</span></td>
             <td><button className="rm" onClick={() => setEdit({ ...p, tags: (p.tags || []).join(', ') })}>Edit</button> · <button className="rm" onClick={() => del(p)}>Delete</button></td></tr>))}</tbody></table></div>
       <AnimatePresence>{edit && <ProductForm p={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}</AnimatePresence>
     </>
@@ -191,6 +193,39 @@ function Users() {
       <h1 className="page-title">Customers ({d?.total ?? '…'})</h1>
       <div className="tbl-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Active</th></tr></thead>
         <tbody>{(d?.users || []).map((u) => <tr key={u._id}><td>{u.name}</td><td>{u.email}</td><td>{u.role}</td><td>{new Date(u.createdAt).toLocaleDateString('en-IN')}</td><td><input type="checkbox" checked={u.isActive} disabled={u.role === 'admin'} onChange={() => toggle(u)} aria-label="Active" /></td></tr>)}</tbody></table></div>
+    </>
+  );
+}
+
+function Messages() {
+  const [d, load] = useLoad('/admin/messages');
+  const toast = useToast();
+  const setStatus = async (id, status) => {
+    try { await api.put(`/admin/messages/${id}`, { status }); toast.ok('Status updated'); load(); } catch (e) { toast.err(errMsg(e)); }
+  };
+  return (
+    <>
+      <h1 className="page-title">Customer Messages</h1>
+      <div className="tbl-wrap">
+        <table>
+          <thead><tr><th>From</th><th>Topic &amp; Message</th><th>Order</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody>
+            {(d?.messages || []).map((m) => (
+              <tr key={m._id}>
+                <td><b>{m.name}</b><br /><small>{m.email}{m.phone ? ` · ${m.phone}` : ''}</small></td>
+                <td style={{ maxWidth: 340 }}><b>{m.subject}</b><div style={{ color: 'var(--ink-soft)', whiteSpace: 'pre-wrap' }}>{m.message}</div></td>
+                <td>{m.orderNo || '—'}</td>
+                <td>
+                  <select value={m.status} onChange={(e) => setStatus(m._id, e.target.value)} aria-label="Message status">
+                    {['new', 'read', 'resolved'].map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </td>
+                <td>{new Date(m.createdAt).toLocaleDateString('en-IN')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

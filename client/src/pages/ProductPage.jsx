@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, img, inr, pct } from '../lib/api';
 import { useCart } from '../context/Store';
 import { sound } from '../lib/sound';
-import { Icon, Reveal, SectionTitle, Stars } from '../components/Common';
+import { Icon, Reveal, SectionTitle, Stars, useTitle } from '../components/Common';
 import ProductCard from '../components/ProductCard';
 
 export default function ProductPage() {
@@ -15,6 +15,7 @@ export default function ProductPage() {
   const [i, setI] = useState(0);
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState({ x: 50, y: 50, on: false });
+  useTitle(d?.product?.name || 'Jewellery');
 
   useEffect(() => { setD(null); setErr(false); setI(0); setQty(1); api.get(`/products/${slug}`).then((r) => setD(r.data)).catch(() => setErr(true)); }, [slug]);
 
@@ -34,7 +35,7 @@ export default function ProductPage() {
             {(p.badge || off > 0) && <span className={`badge ${p.badge ? '' : 'num'}`}>{p.badge || `-${off}%`}</span>}
             <img src={img(imgs[i])} alt={p.name} style={{ transformOrigin: `${zoom.x}% ${zoom.y}%`, transform: zoom.on ? 'scale(1.7)' : 'none' }} />
           </div>
-          {imgs.length > 1 && <div className="thumbs">{imgs.map((u, k) => <img key={k} src={img(u)} className={k === i ? 'on' : ''} alt="" onClick={() => { setI(k); sound.pop(); }} />)}</div>}
+          {imgs.length > 1 && <div className="thumbs">{imgs.map((u, k) => <img key={k} src={img(u)} className={k === i ? 'on' : ''} alt={`${p.name} view ${k + 1}`} onClick={() => { setI(k); sound.pop(); }} />)}</div>}
         </Reveal>
         <Reveal delay={0.15} y={20}>
           <h1>{p.name}</h1>
