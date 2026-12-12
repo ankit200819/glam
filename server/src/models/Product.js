@@ -32,6 +32,8 @@ productSchema.virtual('discountPercent').get(function () {
 });
 
 productSchema.index({ name: 'text', description: 'text', tags: 'text' });
+productSchema.index({ category: 1, isActive: 1, price: 1 });
+productSchema.index({ isBestSeller: 1, isActive: 1, sold: -1 });
 
 productSchema.pre('validate', function () {
   if (!this.slug) this.slug = `${slugify(this.name)}-${randomSuffix(4)}`;

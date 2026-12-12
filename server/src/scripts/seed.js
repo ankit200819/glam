@@ -8,6 +8,12 @@ import Product from '../models/Product.js';
 import { Coupon } from '../models/Misc.js';
 
 assertEnv();
+
+if (env.isProd && !process.argv.includes('--allow-production')) {
+  console.error('Refusing to run dev seed script in production. Pass --allow-production if intentional.');
+  process.exit(1);
+}
+
 await connectDB();
 
 const fresh = process.argv.includes('--fresh');
@@ -16,8 +22,9 @@ if (fresh) {
   await Coupon.deleteMany({});
 }
 
-if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 10) {
-  console.error('Set a strong ADMIN_PASSWORD (min 10 chars) in .env before seeding.');
+const WEAK_PASSWORDS = ['ChangeThisAdminPass#2026', 'password123', 'admin12345'];
+if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 10 || WEAK_PASSWORDS.includes(env.ADMIN_PASSWORD)) {
+  console.error('Set a strong ADMIN_PASSWORD (min 10 chars, non-placeholder) in server/.env before seeding.');
   process.exit(1);
 }
 if (!(await User.findOne({ email: env.ADMIN_EMAIL.toLowerCase() }))) {

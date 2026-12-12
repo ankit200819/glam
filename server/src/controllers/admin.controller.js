@@ -2,7 +2,7 @@ import { z } from 'zod';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { Coupon, Newsletter } from '../models/Misc.js';
+import { Coupon, Newsletter, ContactMessage, CONTACT_STATUS } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
 
 export const couponSchema = z.object({
@@ -19,13 +19,33 @@ export const couponSchema = z.object({
 
 export const subscribeSchema = z.object({ email: z.string().trim().toLowerCase().email().max(120) });
 
+export const userActiveSchema = z.object({ isActive: z.boolean() });
+
+const stripTags = (s) => String(s).replace(/[<>]/g, '').trim();
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80).transform(stripTags),
+  email: z.string().trim().toLowerCase().email('Enter a valid email').max(120),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10 digit mobile number')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  orderNo: z.string().trim().max(32).transform(stripTags).optional().or(z.literal('').transform(() => undefined)),
+  subject: z.string().trim().min(2, 'Subject is required').max(120).transform(stripTags),
+  message: z.string().trim().min(10, 'Message must be at least 10 characters').max(2000).transform(stripTags),
+});
+
+export const messageStatusSchema = z.object({ status: z.enum(CONTACT_STATUS) });
+
 export const stats = asyncHandler(async (_req, res) => {
   const since = new Date();
   since.setDate(since.getDate() - 6);
   since.setHours(0, 0, 0, 0);
   const paidMatch = { status: { $ne: 'cancelled' }, $or: [{ 'payment.status': 'paid' }, { paymentMethod: 'cod' }] };
 
-  const [revenueAgg, daily, statusAgg, users, products, orders, lowStock, recent, top] = await Promise.all([
+  const [revenueAgg, daily, statusAgg, users, products, orders, lowStock, recent, top, unreadMessages] = await Promise.all([
     Order.aggregate([{ $match: paidMatch }, { $group: { _id: null, total: { $sum: '$totalPrice' }, count: { $sum: 1 } } }]),
     Order.aggregate([
       { $match: { ...paidMatch, createdAt: { $gte: since } } },
@@ -38,6 +58,7 @@ export const stats = asyncHandler(async (_req, res) => {
     Product.find({ stock: { $lte: 5 }, isActive: true }).select('name stock images slug').sort({ stock: 1 }).limit(6),
     Order.find().sort({ createdAt: -1 }).limit(6).populate('user', 'name'),
     Product.find().sort({ sold: -1 }).limit(5).select('name sold price images'),
+    ContactMessage.countDocuments({ status: 'new' }),
   ]);
 
   const map = new Map(daily.map((d) => [d._id, d]));
@@ -57,6 +78,7 @@ export const stats = asyncHandler(async (_req, res) => {
     orders,
     users,
     products,
+    unreadMessages,
     series,
     statusBreakdown: Object.fromEntries(statusAgg.map((s) => [s._id, s.count])),
     lowStock,
@@ -76,7 +98,14 @@ export const listUsers = asyncHandler(async (req, res) => {
 
 export const setUserActive = asyncHandler(async (req, res) => {
   if (String(req.user._id) === req.params.id) throw new ApiError(400, 'You cannot disable yourself');
-  const u = await User.findByIdAndUpdate(req.params.id, { isActive: Boolean(req.body.isActive) }, { new: true });
+  const u = await User.findByIdAndUpdate(
+    req.params.id,
+    {
+      isActive: req.body.isActive,
+      ...(req.body.isActive ? {} : { $unset: { refreshTokenHash: 1 }, $inc: { tokenVersion: 1 } }),
+    },
+    { new: true }
+  );
   if (!u) throw new ApiError(404, 'User not found');
   res.json({ success: true, user: u });
 });
@@ -90,7 +119,8 @@ export const updateCoupon = asyncHandler(async (req, res) => {
   res.json({ success: true, coupon: c });
 });
 export const deleteCoupon = asyncHandler(async (req, res) => {
-  await Coupon.findByIdAndDelete(req.params.id);
+  const c = await Coupon.findByIdAndDelete(req.params.id);
+  if (!c) throw new ApiError(404, 'Coupon not found');
   res.json({ success: true });
 });
 
@@ -102,6 +132,28 @@ export const subscribe = asyncHandler(async (req, res) => {
 export const listSubscribers = asyncHandler(async (_req, res) =>
   res.json({ success: true, subscribers: await Newsletter.find().sort({ createdAt: -1 }).limit(500) })
 );
+
+// ---- contact inquiries ----
+export const submitContact = asyncHandler(async (req, res) => {
+  const msg = await ContactMessage.create(req.body);
+  res.status(201).json({
+    success: true,
+    message: 'Thank you for reaching out! Our care team will reply within 4–12 business hours.',
+    ticketId: msg._id,
+  });
+});
+
+export const listMessages = asyncHandler(async (req, res) => {
+  const filter = CONTACT_STATUS.includes(req.query.status) ? { status: req.query.status } : {};
+  const messages = await ContactMessage.find(filter).sort({ createdAt: -1 }).limit(200);
+  res.json({ success: true, messages });
+});
+
+export const updateMessageStatus = asyncHandler(async (req, res) => {
+  const m = await ContactMessage.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+  if (!m) throw new ApiError(404, 'Message not found');
+  res.json({ success: true, message: m });
+});
 
 // ---- upload ----
 export const uploadImages = (req, res) => {

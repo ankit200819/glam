@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import User from '../models/User.js';
+import Product from '../models/Product.js';
 import { Cart } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
-import { signToken, setAuthCookie, clearAuthCookie } from '../middleware/security.js';
+import { issueSession, revokeUserSession, loadUser } from '../middleware/security.js';
 
 const password = z
   .string()
@@ -38,8 +39,8 @@ export const schemas = {
   }),
 };
 
-const send = (res, user, status = 200) => {
-  setAuthCookie(res, signToken(user));
+const send = async (res, user, status = 200) => {
+  await issueSession(res, user);
   res.status(status).json({ success: true, user });
 };
 
@@ -47,11 +48,11 @@ export const register = asyncHandler(async (req, res) => {
   const exists = await User.findOne({ email: req.body.email });
   if (exists) throw new ApiError(409, 'An account with this email already exists');
   const user = await User.create({ ...req.body, role: 'user' }); // role is never taken from the client
-  send(res, user, 201);
+  await send(res, user, 201);
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email }).select('+password +loginAttempts +lockUntil');
+  const user = await User.findOne({ email: req.body.email }).select('+password +loginAttempts +lockUntil +tokenVersion');
   const bad = new ApiError(401, 'Invalid email or password');
   if (!user || !user.isActive) throw bad;
   if (user.isLocked()) throw new ApiError(429, 'Too many failed attempts. Try again in 15 minutes.');
@@ -60,13 +61,20 @@ export const login = asyncHandler(async (req, res) => {
     throw bad;
   }
   await user.resetLoginAttempts();
-  send(res, user);
+  await send(res, user);
 });
 
-export const logout = (_req, res) => {
-  clearAuthCookie(res);
+export const refresh = asyncHandler(async (req, res) => {
+  const user = await loadUser(req, res);
+  if (!user) throw new ApiError(401, 'Session expired. Please login again.');
+  res.json({ success: true, user });
+});
+
+export const logout = asyncHandler(async (req, res) => {
+  const user = await loadUser(req, null).catch(() => null);
+  await revokeUserSession(res, user?._id);
   res.json({ success: true });
-};
+});
 
 export const me = (req, res) => res.json({ success: true, user: req.user });
 
@@ -77,11 +85,11 @@ export const updateProfile = asyncHandler(async (req, res) => {
 });
 
 export const changePassword = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user._id).select('+password');
+  const user = await User.findById(req.user._id).select('+password +tokenVersion');
   if (!(await user.comparePassword(req.body.currentPassword))) throw new ApiError(400, 'Current password is incorrect');
   user.password = req.body.newPassword;
-  await user.save();
-  send(res, user); // fresh token (old tokens are invalidated by passwordChangedAt)
+  await user.save(); // increments tokenVersion and clears prior refreshTokenHash
+  await send(res, user); // issues fresh session cookies
 });
 
 // ---- addresses ----
@@ -119,8 +127,14 @@ export const getWishlist = asyncHandler(async (req, res) => {
 export const toggleWishlist = asyncHandler(async (req, res) => {
   const id = String(req.params.productId);
   const has = req.user.wishlist.some((p) => String(p) === id);
-  if (has) req.user.wishlist.pull(id);
-  else req.user.wishlist.push(id);
+  if (has) {
+    req.user.wishlist.pull(id);
+  } else {
+    const exists = await Product.exists({ _id: id, isActive: true });
+    if (!exists) throw new ApiError(404, 'Product not found');
+    if (req.user.wishlist.length >= 100) throw new ApiError(400, 'Wishlist limit reached');
+    req.user.wishlist.push(id);
+  }
   await req.user.save();
   res.json({ success: true, added: !has, wishlist: req.user.wishlist.map(String) });
 });

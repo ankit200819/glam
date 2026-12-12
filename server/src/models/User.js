@@ -25,12 +25,14 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 120 },
     phone: { type: String, match: /^[6-9]\d{9}$/ },
     password: { type: String, required: true, select: false },
-    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    role: { type: String, enum: ['user', 'admin'], default: 'user', index: true },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
     loginAttempts: { type: Number, default: 0, select: false },
     lockUntil: { type: Date, select: false },
     passwordChangedAt: { type: Date, select: false },
+    refreshTokenHash: { type: String, select: false },
+    tokenVersion: { type: Number, default: 0, select: false },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
@@ -39,7 +41,11 @@ const userSchema = new mongoose.Schema(
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 12);
-  if (!this.isNew) this.passwordChangedAt = new Date(Date.now() - 1000);
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+    this.tokenVersion = (this.tokenVersion || 0) + 1;
+    this.refreshTokenHash = undefined;
+  }
 });
 
 userSchema.methods.comparePassword = function (plain) {
@@ -68,6 +74,8 @@ userSchema.set('toJSON', {
     delete ret.loginAttempts;
     delete ret.lockUntil;
     delete ret.passwordChangedAt;
+    delete ret.refreshTokenHash;
+    delete ret.tokenVersion;
     delete ret.__v;
     return ret;
   },

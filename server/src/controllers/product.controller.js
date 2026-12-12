@@ -33,6 +33,7 @@ export const schemas = {
     isActive: z.boolean().optional(),
   }),
   id: z.object({ id: oid }),
+  slug: z.object({ slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9-]+$/i, 'Invalid product slug') }),
 };
 
 const SORTS = {

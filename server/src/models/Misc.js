@@ -37,3 +37,19 @@ const newsletterSchema = new mongoose.Schema(
   { timestamps: true }
 );
 export const Newsletter = mongoose.model('Newsletter', newsletterSchema);
+
+export const CONTACT_STATUS = ['new', 'read', 'resolved'];
+const contactMessageSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
+    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 120 },
+    phone: { type: String, trim: true, maxlength: 16 },
+    orderNo: { type: String, trim: true, maxlength: 32 },
+    subject: { type: String, required: true, trim: true, minlength: 2, maxlength: 120 },
+    message: { type: String, required: true, trim: true, minlength: 10, maxlength: 2000 },
+    status: { type: String, enum: CONTACT_STATUS, default: 'new', index: true },
+  },
+  { timestamps: true }
+);
+contactMessageSchema.index({ status: 1, createdAt: -1 });
+export const ContactMessage = mongoose.model('ContactMessage', contactMessageSchema);

@@ -1,20 +1,28 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 
 const bool = (v, d = false) => (v === undefined ? d : String(v).toLowerCase() === 'true');
 const num = (v, d) => (v === undefined || v === '' || isNaN(Number(v)) ? d : Number(v));
 
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const isProd = NODE_ENV === 'production';
+const jwtSecret = process.env.JWT_SECRET || '';
 
 export const env = {
   NODE_ENV,
   isProd,
   PORT: num(process.env.PORT, 5000),
   MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/glamarc',
-  JWT_SECRET: process.env.JWT_SECRET || '',
+  JWT_SECRET: jwtSecret,
+  JWT_REFRESH_SECRET:
+    process.env.JWT_REFRESH_SECRET ||
+    (jwtSecret ? crypto.createHmac('sha256', jwtSecret).update('glamarc-refresh-key-v1').digest('hex') : ''),
+  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   COOKIE_SECURE: bool(process.env.COOKIE_SECURE, isProd),
   COOKIE_SAMESITE: process.env.COOKIE_SAMESITE || 'lax',
+  FORCE_HTTPS: bool(process.env.FORCE_HTTPS, isProd),
   CLIENT_URLS: (process.env.CLIENT_URL || 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim())
@@ -31,15 +39,28 @@ export const env = {
   ADMIN_NAME: process.env.ADMIN_NAME || 'Glamarc Admin',
   ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'admin@glamarc.in',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
+  SENTRY_DSN: process.env.SENTRY_DSN || '',
 };
 
 export function assertEnv() {
   const problems = [];
-  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) problems.push('JWT_SECRET must be set (min 32 chars)');
+  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32 || env.JWT_SECRET.startsWith('change_me')) {
+    problems.push('JWT_SECRET must be set to a strong random secret (min 32 chars)');
+  }
+  if (!env.MONGO_URI) problems.push('MONGO_URI must be set');
+  if (!['lax', 'strict', 'none'].includes(env.COOKIE_SAMESITE)) {
+    problems.push('COOKIE_SAMESITE must be lax, strict, or none');
+  }
+  if (env.COOKIE_SAMESITE === 'none' && !env.COOKIE_SECURE) {
+    problems.push('COOKIE_SECURE must be true when COOKIE_SAMESITE=none');
+  }
   if (isProd) {
     if (!env.COOKIE_SECURE) problems.push('COOKIE_SECURE must be true in production');
+    if (env.CLIENT_URLS.includes('*')) problems.push('CLIENT_URL must not contain wildcard (*) in production');
     if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) problems.push('Razorpay keys are required in production');
-    if (!env.RAZORPAY_WEBHOOK_SECRET) problems.push('RAZORPAY_WEBHOOK_SECRET is required in production');
+    if (!env.RAZORPAY_WEBHOOK_SECRET || env.RAZORPAY_WEBHOOK_SECRET.startsWith('set_same_secret')) {
+      problems.push('RAZORPAY_WEBHOOK_SECRET must be set to a strong secret in production');
+    }
   }
   if (problems.length) {
     console.error('\n[ENV] Configuration problems:\n - ' + problems.join('\n - ') + '\n');
@@ -47,4 +68,5 @@ export function assertEnv() {
   }
 }
 
-export const razorpayConfigured = () => Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+export const razorpayConfigured = () =>
+  Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_ID.includes('xxxx'));

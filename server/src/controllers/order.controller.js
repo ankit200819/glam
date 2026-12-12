@@ -35,10 +35,21 @@ export const schemas = {
     razorpay_payment_id: z.string().max(60),
     razorpay_signature: z.string().max(200),
   }),
+  mockPay: z.object({
+    orderId: oid,
+  }),
   status: z.object({
     status: z.enum(ORDER_STATUS),
     trackingNote: z.string().max(200).optional(),
   }),
+};
+
+// Ephemeral per-process secret for dev-only mock payments (never static, never used in production)
+const MOCK_HMAC_SECRET = crypto.randomBytes(32).toString('hex');
+const getHmacSecret = () => {
+  if (razorpayConfigured()) return env.RAZORPAY_KEY_SECRET;
+  if (env.PAYMENT_MOCK && !env.isProd) return MOCK_HMAC_SECRET;
+  return null;
 };
 
 let rzp;
@@ -208,7 +219,8 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   if (order.payment.status === 'paid') return res.json({ success: true, order });
   if (order.status === 'cancelled') throw new ApiError(400, 'This order was cancelled');
 
-  const secret = env.RAZORPAY_KEY_SECRET || 'mock-secret';
+  const secret = getHmacSecret();
+  if (!secret) throw new ApiError(503, 'Online payments are not configured');
   const expected = crypto.createHmac('sha256', secret).update(`${razorpay_order_id}|${razorpay_payment_id}`).digest('hex');
   if (!safeEqual(expected, razorpay_signature)) {
     order.payment.status = 'failed';
@@ -222,11 +234,11 @@ export const verifyPayment = asyncHandler(async (req, res) => {
 
 // DEV ONLY: pretends to be Razorpay when PAYMENT_MOCK=true and no keys are set
 export const mockPay = asyncHandler(async (req, res) => {
-  if (!env.PAYMENT_MOCK || razorpayConfigured()) throw new ApiError(404, 'Not found');
+  if (!env.PAYMENT_MOCK || env.isProd || razorpayConfigured()) throw new ApiError(404, 'Not found');
   const order = await Order.findOne({ _id: req.body.orderId, user: req.user._id });
   if (!order?.payment.razorpayOrderId) throw new ApiError(404, 'Order not found');
   const paymentId = `pay_mock_${crypto.randomBytes(6).toString('hex')}`;
-  const signature = crypto.createHmac('sha256', 'mock-secret').update(`${order.payment.razorpayOrderId}|${paymentId}`).digest('hex');
+  const signature = crypto.createHmac('sha256', MOCK_HMAC_SECRET).update(`${order.payment.razorpayOrderId}|${paymentId}`).digest('hex');
   res.json({ success: true, razorpay_order_id: order.payment.razorpayOrderId, razorpay_payment_id: paymentId, razorpay_signature: signature });
 });
 
