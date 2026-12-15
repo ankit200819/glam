@@ -1,7 +1,37 @@
-# MongoDB only:  docker compose up -d
+# Dev MongoDB only:         docker compose up -d mongo
+# Full containerized stack: docker compose --profile prod up --build -d
 services:
   mongo:
     image: mongo:7
-    ports: ["27017:27017"]
-    volumes: ["mongo-data:/data/db"]
-volumes: { mongo-data: {} }
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  app:
+    profiles: ["prod"]
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    env_file:
+      - ./server/.env
+    environment:
+      NODE_ENV: production
+      SERVE_CLIENT: "true"
+      MONGO_URI: mongodb://mongo:27017/glamarc
+    volumes:
+      - uploads-data:/app/server/uploads
+
+volumes:
+  mongo-data: {}
+  uploads-data: {}
