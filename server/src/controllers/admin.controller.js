@@ -104,7 +104,7 @@ export const setUserActive = asyncHandler(async (req, res) => {
       isActive: req.body.isActive,
       ...(req.body.isActive ? {} : { $unset: { refreshTokenHash: 1 }, $inc: { tokenVersion: 1 } }),
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!u) throw new ApiError(404, 'User not found');
   res.json({ success: true, user: u });
@@ -114,7 +114,7 @@ export const setUserActive = asyncHandler(async (req, res) => {
 export const listCoupons = asyncHandler(async (_req, res) => res.json({ success: true, coupons: await Coupon.find().sort({ createdAt: -1 }) }));
 export const createCoupon = asyncHandler(async (req, res) => res.status(201).json({ success: true, coupon: await Coupon.create(req.body) }));
 export const updateCoupon = asyncHandler(async (req, res) => {
-  const c = await Coupon.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const c = await Coupon.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!c) throw new ApiError(404, 'Coupon not found');
   res.json({ success: true, coupon: c });
 });
@@ -150,7 +150,7 @@ export const listMessages = asyncHandler(async (req, res) => {
 });
 
 export const updateMessageStatus = asyncHandler(async (req, res) => {
-  const m = await ContactMessage.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+  const m = await ContactMessage.findByIdAndUpdate(req.params.id, { status: req.body.status }, { returnDocument: 'after' });
   if (!m) throw new ApiError(404, 'Message not found');
   res.json({ success: true, message: m });
 });

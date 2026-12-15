@@ -3,7 +3,7 @@ import User from '../models/User.js';
 import Product from '../models/Product.js';
 import { Cart } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
-import { issueSession, revokeUserSession, loadUser } from '../middleware/security.js';
+import { issueSession, revokeUserSession, loadUser, rotateRefreshSession } from '../middleware/security.js';
 
 const password = z
   .string()
@@ -65,7 +65,7 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 export const refresh = asyncHandler(async (req, res) => {
-  const user = await loadUser(req, res);
+  const user = await rotateRefreshSession(req, res);
   if (!user) throw new ApiError(401, 'Session expired. Please login again.');
   res.json({ success: true, user });
 });
@@ -148,7 +148,7 @@ export const getCart = asyncHandler(async (req, res) => {
 
 export const saveCart = asyncHandler(async (req, res) => {
   const items = req.body.items.map((i) => ({ product: i.productId, qty: i.qty }));
-  await Cart.findOneAndUpdate({ user: req.user._id }, { items }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  await Cart.findOneAndUpdate({ user: req.user._id }, { items }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
   res.json({ success: true });
 });
 

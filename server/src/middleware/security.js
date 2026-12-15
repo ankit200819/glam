@@ -71,6 +71,10 @@ export async function revokeUserSession(res, userId) {
   }
 }
 
+export async function rotateRefreshSession(req, res) {
+  return tryRefresh(req, res);
+}
+
 async function tryRefresh(req, res) {
   const raw = req.cookies?.[REFRESH_COOKIE_NAME];
   if (!raw) return null;
