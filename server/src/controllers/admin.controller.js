@@ -4,6 +4,8 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { Coupon, Newsletter, ContactMessage, CONTACT_STATUS } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
+import { uploadOriginalToCloudinary } from '../utils/cloudinary.js';
+import { cloudinaryConfigured } from '../config/env.js';
 
 export const couponSchema = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,24}$/, 'Use 3-24 letters/numbers'),
@@ -155,8 +157,13 @@ export const updateMessageStatus = asyncHandler(async (req, res) => {
   res.json({ success: true, message: m });
 });
 
-// ---- upload ----
-export const uploadImages = (req, res) => {
+// ---- upload (stores original full-quality image on Cloudinary when configured, else local /uploads) ----
+export const uploadImages = asyncHandler(async (req, res) => {
   if (!req.files?.length) throw new ApiError(400, 'No image received');
-  res.status(201).json({ success: true, urls: req.files.map((f) => `/uploads/${f.filename}`) });
-};
+  const urls = await Promise.all(req.files.map((f) => uploadOriginalToCloudinary(f)));
+  res.status(201).json({
+    success: true,
+    storage: cloudinaryConfigured() ? 'cloudinary' : 'local',
+    urls,
+  });
+});

@@ -61,7 +61,7 @@ export const upload = multer({
     filename: (_req, file, cb) =>
       cb(null, `${Date.now()}-${crypto.randomBytes(12).toString('hex')}${ALLOWED[file.mimetype] || '.bin'}`),
   }),
-  limits: { fileSize: 3 * 1024 * 1024, files: 6 },
+  limits: { fileSize: 10 * 1024 * 1024, files: 6 },
   fileFilter: (_req, file, cb) =>
     ALLOWED[file.mimetype] ? cb(null, true) : cb(new ApiError(400, 'Only JPG, PNG or WEBP images allowed')),
 });

@@ -69,6 +69,8 @@ npm run dev            # http://localhost:5173 (proxies /api and /uploads to :50
 | `SHIPPING_FEE` | No | `79` | Flat shipping fee below threshold (INR) |
 | `COD_ENABLED` | No | `true` | Enables Cash on Delivery option |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Dev seed | `admin@glamarc.in` | Initial admin created by `npm run seed` (min 10 chars, non-placeholder) |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Recommended | — | Stores uploaded original high-res product photos on Cloudinary (or set `CLOUDINARY_URL`); falls back to local `server/uploads` if empty |
+| `CLOUDINARY_FOLDER` | No | `glamarc/products` | Cloudinary folder for original product images |
 | `SENTRY_DSN` | Optional | — | Forwards unhandled 5xx errors to Sentry |
 
 ### `client/.env` (see [client/.env.example](client/.env.example))
@@ -93,8 +95,6 @@ npm run dev            # http://localhost:5173 (proxies /api and /uploads to :50
 
 ## 4. Architecture & Documentation
 
-- **[AUDIT.md](AUDIT.md)** — Codebase map, security & performance audit findings, and remediation log.
-- **[API.md](API.md)** — Complete REST API reference (endpoints, auth cookies, CSRF header, payloads, Razorpay flow).
 - **[SECURITY.md](SECURITY.md)** — OWASP Top 10 controls, pre-launch checklist, and operational notes.
 - **[docs/Glamarc-Architecture.pdf](docs/Glamarc-Architecture.pdf)** — System architecture PDF.
 

@@ -10,6 +10,8 @@ process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_test_secret_12345';
 const { createApp } = await import('../src/app.js');
 const { safeEqual, slugify } = await import('../src/utils/helpers.js');
 const { hasValidImageMagicBytes } = await import('../src/middleware/common.js');
+const { signCloudinaryParams, uploadOriginalToCloudinary } = await import('../src/utils/cloudinary.js');
+const { env } = await import('../src/config/env.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: Product } = await import('../src/models/Product.js');
 const { default: Order } = await import('../src/models/Order.js');
@@ -139,4 +141,48 @@ test('helpers & models: slug, discount, order number, sensitive fields never ser
   assert.equal(json.password, undefined);
   assert.equal(json.refreshTokenHash, undefined);
   assert.equal(json.tokenVersion, undefined);
+});
+
+test('Cloudinary signing & original-image upload + temp cleanup', async () => {
+  // Official Cloudinary SHA-1 signature spec check
+  const sig = signCloudinaryParams({ folder: 'glamarc/products', timestamp: 1700000000 }, 'my_api_secret');
+  const expected = crypto.createHash('sha1').update('folder=glamarc/products&timestamp=1700000000my_api_secret').digest('hex');
+  assert.equal(sig, expected);
+
+  // Mocked Cloudinary upload preserves original bytes, returns secure_url, and deletes temp disk file
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const tmpFile = path.join(os.tmpdir(), `glam-cld-test-${Date.now()}.png`);
+  const originalBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8]);
+  await fs.writeFile(tmpFile, originalBytes);
+
+  env.CLOUDINARY_CLOUD_NAME = 'demo-glamarc';
+  env.CLOUDINARY_API_KEY = '1234567890';
+  env.CLOUDINARY_API_SECRET = 'super_secret_cld';
+  try {
+    let calledUrl = '';
+    let receivedSize = 0;
+    const fakeFetch = async (url, opts) => {
+      calledUrl = url;
+      const uploadedBlob = opts.body.get('file');
+      receivedSize = uploadedBlob.size;
+      return {
+        ok: true,
+        json: async () => ({ secure_url: 'https://res.cloudinary.com/demo-glamarc/image/upload/v1/glamarc/products/orig.png' }),
+      };
+    };
+    const url = await uploadOriginalToCloudinary(
+      { path: tmpFile, filename: 'orig.png', originalname: 'orig.png', mimetype: 'image/png' },
+      fakeFetch
+    );
+    assert.equal(calledUrl, 'https://api.cloudinary.com/v1_1/demo-glamarc/image/upload');
+    assert.equal(receivedSize, originalBytes.length, 'Original image bytes must be uploaded untouched');
+    assert.equal(url, 'https://res.cloudinary.com/demo-glamarc/image/upload/v1/glamarc/products/orig.png');
+    await assert.rejects(() => fs.access(tmpFile), 'Temp local file must be cleaned up after Cloudinary upload');
+  } finally {
+    env.CLOUDINARY_CLOUD_NAME = '';
+    env.CLOUDINARY_API_KEY = '';
+    env.CLOUDINARY_API_SECRET = '';
+  }
 });

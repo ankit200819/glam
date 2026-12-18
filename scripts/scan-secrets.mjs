@@ -26,6 +26,7 @@ const RULES = [
   ['Live Razorpay Key', /\brzp_live_[A-Za-z0-9]{10,}\b/],
   ['Real Test Razorpay Key', /\brzp_test_(?!x{6,})[A-Za-z0-9]{10,}\b/],
   ['MongoDB Atlas URI with Credentials', /mongodb\+srv:\/\/[^:\s]+:[^@\s]+@/],
+  ['Cloudinary Credential URL', /cloudinary:\/\/[0-9]{6,}:[A-Za-z0-9_-]{10,}@[A-Za-z0-9_-]+/],
   ['AWS Access Key', /\bAKIA[0-9A-Z]{16}\b/],
   ['Hardcoded JWT Secret Assignment', /\bJWT_(?:REFRESH_)?SECRET\s*=\s*(?!change_me|['"]?x+['"]?)[A-Za-z0-9+/=_-]{32,}/],
   ['GitHub Personal Access Token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],

@@ -23,7 +23,7 @@ export const schemas = {
     category: z.enum(CATEGORIES),
     price: z.coerce.number().min(1),
     mrp: z.coerce.number().min(1),
-    images: z.array(z.string().max(300)).max(8).default([]),
+    images: z.array(z.string().max(500)).max(8).default([]),
     stock: z.coerce.number().int().min(0).default(0),
     badge: z.enum(BADGES).optional(),
     tags: z.array(z.string().trim().max(30)).max(12).optional(),

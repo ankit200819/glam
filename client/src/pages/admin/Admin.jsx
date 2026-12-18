@@ -116,7 +116,7 @@ function ProductForm({ p, onClose, onSaved }) {
           <div className="field"><label>Material</label><input value={f.material} onChange={on('material')} /></div>
         </div>
         <div className="field"><label>Tags (comma separated)</label><input value={f.tags} onChange={on('tags')} /></div>
-        <div className="field"><label>Images (JPG/PNG/WEBP, max 3MB each)</label><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={upload} />
+        <div className="field"><label>Images (JPG/PNG/WEBP, max 10MB each — original quality)</label><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={upload} />
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', marginTop: '.4rem' }}>{f.images.map((u, i) => <div key={u} style={{ position: 'relative' }}><img src={img(u)} alt="" style={{ width: 64, height: 64, objectFit: 'contain', background: 'var(--blush-200)', borderRadius: 10 }} /><button type="button" aria-label="Remove image" onClick={() => setF({ ...f, images: f.images.filter((_, k) => k !== i) })} style={{ position: 'absolute', top: -6, right: -6, background: 'var(--berry)', color: '#fff', borderRadius: '50%', width: 20, height: 20, fontSize: 12 }}>×</button></div>)}</div></div>
         <div style={{ display: 'flex', gap: '1.2rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
           <label><input type="checkbox" checked={f.isBestSeller} onChange={on('isBestSeller')} /> Best seller</label>

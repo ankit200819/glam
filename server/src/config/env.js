@@ -8,6 +8,21 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 const isProd = NODE_ENV === 'production';
 const jwtSecret = process.env.JWT_SECRET || '';
 
+function parseCloudinaryUrl(raw) {
+  if (!raw || !raw.startsWith('cloudinary://')) return {};
+  try {
+    const u = new URL(raw);
+    return {
+      apiKey: decodeURIComponent(u.username),
+      apiSecret: decodeURIComponent(u.password),
+      cloudName: u.hostname,
+    };
+  } catch {
+    return {};
+  }
+}
+const cldUrl = parseCloudinaryUrl(process.env.CLOUDINARY_URL);
+
 export const env = {
   NODE_ENV,
   isProd,
@@ -39,6 +54,10 @@ export const env = {
   ADMIN_NAME: process.env.ADMIN_NAME || 'Glamarc Admin',
   ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'admin@glamarc.in',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
+  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || cldUrl.cloudName || '',
+  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || cldUrl.apiKey || '',
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || cldUrl.apiSecret || '',
+  CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER || 'glamarc/products',
   SENTRY_DSN: process.env.SENTRY_DSN || '',
 };
 
@@ -70,3 +89,6 @@ export function assertEnv() {
 
 export const razorpayConfigured = () =>
   Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_ID.includes('xxxx'));
+
+export const cloudinaryConfigured = () =>
+  Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET);
