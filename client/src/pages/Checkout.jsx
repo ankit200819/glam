@@ -9,13 +9,24 @@ import { Modal, useTitle } from '../components/Common';
 function useQuote(items, code) {
   const [q, setQ] = useState(null);
   const [err, setErr] = useState('');
-  const key = JSON.stringify(items.map((i) => [i.product._id, i.qty])) + code;
+  const key = JSON.stringify(items.map((i) => [i.product._id, i.qty])) + '|' + code;
   useEffect(() => {
     if (!items.length) { setQ(null); return; }
     let live = true;
-    api.post('/orders/quote', { items: items.map((i) => ({ productId: i.product._id, qty: i.qty })), couponCode: code || undefined })
+    const lineItems = items.map((i) => ({ productId: i.product._id, qty: i.qty }));
+    const req = code
+      ? api.post('/coupons/validate', { items: lineItems, couponCode: code })
+      : api.post('/orders/quote', { items: lineItems });
+    req
       .then((r) => { if (live) { setQ(r.data); setErr(''); } })
-      .catch((e) => { if (live) { setErr(errMsg(e)); setQ(null); } });
+      .catch((e) => {
+        if (!live) return;
+        setErr(errMsg(e));
+        // Still load base totals without the invalid coupon so checkout total remains visible
+        api.post('/orders/quote', { items: lineItems })
+          .then((r2) => { if (live) setQ(r2.data); })
+          .catch(() => { if (live) setQ(null); });
+      });
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return { q, err };
@@ -27,11 +38,19 @@ function Summary({ q, subtotal, coupon, setCoupon, err }) {
     <div className="panel sticky-panel">
       <h3 style={{ marginBottom: '.8rem' }}>Order Summary</h3>
       <form onSubmit={(e) => { e.preventDefault(); sound.pop(); setCoupon(txt.trim().toUpperCase()); }} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-        <input className="chip" style={{ flex: 1, minWidth: 0, textTransform: 'uppercase' }} placeholder="Coupon code" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Coupon code" maxLength={24} />
+        <input className="chip" style={{ flex: 1, minWidth: 0, textTransform: 'uppercase' }} placeholder="Coupon code" value={txt} onChange={(e) => setTxt(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())} aria-label="Coupon code" maxLength={24} />
         <button className="btn btn-sm btn-ghost">Apply</button>
+        {coupon && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setTxt(''); setCoupon(''); }}>✕</button>}
       </form>
       {err && <p className="err-text">{err}</p>}
-      {q?.coupon && <p style={{ color: '#1b8a4b', fontSize: '.85rem', margin: '.2rem 0' }}>✓ {q.coupon.code} applied {q.coupon.description && `— ${q.coupon.description}`}</p>}
+      {q?.coupon && (
+        <p style={{ color: '#1b8a4b', fontSize: '.85rem', margin: '.2rem 0' }}>
+          ✓ <b>{q.coupon.code}</b> applied — {inr(q.discount)} off
+          {q.coupon.scope === 'items' && q.applicableItems?.length
+            ? ` (${q.applicableItems.map((a) => a.name).join(', ')})`
+            : ''}
+        </p>
+      )}
       <div className="sum-row"><span>Subtotal</span><span className="price-font">{inr(q?.itemsPrice ?? subtotal)}</span></div>
       {q?.discount > 0 && <div className="sum-row" style={{ color: '#1b8a4b' }}><span>Discount</span><span className="price-font">− {inr(q.discount)}</span></div>}
       <div className="sum-row"><span>Shipping</span><span className="price-font">{q ? (q.shippingPrice ? inr(q.shippingPrice) : 'FREE') : '—'}</span></div>
@@ -109,7 +128,8 @@ export function Checkout() {
         const r = await api.post('/auth/addresses', { ...shippingAddress, label: 'Home' });
         setUser(r.data.user);
       }
-      const r = await api.post('/orders', { items: items.map((i) => ({ productId: i.product._id, qty: i.qty })), shippingAddress, couponCode: coupon || undefined, paymentMethod: method });
+      const activeCode = q?.coupon?.code || undefined;
+      const r = await api.post('/orders', { items: items.map((i) => ({ productId: i.product._id, qty: i.qty })), shippingAddress, couponCode: activeCode, paymentMethod: method });
       if (method === 'cod') return finish(r.data.order);
 
       const { razorpay: rz, order } = r.data;

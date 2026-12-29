@@ -11,6 +11,7 @@ const { createApp } = await import('../src/app.js');
 const { safeEqual, slugify } = await import('../src/utils/helpers.js');
 const { hasValidImageMagicBytes } = await import('../src/middleware/common.js');
 const { signCloudinaryParams, uploadOriginalToCloudinary } = await import('../src/utils/cloudinary.js');
+const { sanitizeCouponCode, computeOrderCommission } = await import('../src/utils/pricing.js');
 const { env } = await import('../src/config/env.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: Product } = await import('../src/models/Product.js');
@@ -67,7 +68,16 @@ test('validation rejects weak registration and invalid ObjectId params', async (
 });
 
 test('protected + admin routes need auth', async () => {
-  for (const p of ['/api/orders/mine', '/api/admin/stats', '/api/wishlist', '/api/admin/messages']) {
+  for (const p of [
+    '/api/orders/mine',
+    '/api/admin/stats',
+    '/api/wishlist',
+    '/api/admin/messages',
+    '/api/admin/influencers',
+    '/api/admin/coupons',
+    '/api/admin/commissions/ledger',
+    '/api/admin/audit-logs',
+  ]) {
     assert.equal((await call(p)).status, 401, p);
   }
 });
@@ -141,6 +151,21 @@ test('helpers & models: slug, discount, order number, sensitive fields never ser
   assert.equal(json.password, undefined);
   assert.equal(json.refreshTokenHash, undefined);
   assert.equal(json.tokenVersion, undefined);
+
+  // Alphanumeric coupon sanitization & fixed entire-order commission rule
+  assert.equal(sanitizeCouponCode('  glam10 '), 'GLAM10');
+  assert.throws(() => sanitizeCouponCode('GLAM$10'));
+  assert.throws(() => sanitizeCouponCode('GLAM-10'));
+  assert.throws(() => sanitizeCouponCode({ $ne: '' }));
+  const comm = computeOrderCommission(
+    [
+      { price: 1000, qty: 1, product: { commissionPercent: 10 } },
+      { price: 2000, qty: 2, product: { commissionPercent: 15 } },
+    ],
+    true
+  );
+  assert.equal(comm, 700);
+  assert.equal(computeOrderCommission([{ price: 1000, qty: 1, product: { commissionPercent: 10 } }], false), 0);
 });
 
 test('Cloudinary signing & original-image upload + temp cleanup', async () => {

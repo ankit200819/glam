@@ -12,6 +12,7 @@ const productSchema = new mongoose.Schema(
     category: { type: String, enum: CATEGORIES, required: true, index: true },
     price: { type: Number, required: true, min: 1 }, // selling price (INR)
     mrp: { type: Number, required: true, min: 1 }, // struck-through price
+    commissionPercent: { type: Number, default: 0, min: 0, max: 100 }, // admin-set creator commission %
     images: { type: [String], validate: (v) => v.length <= 8 },
     stock: { type: Number, default: 0, min: 0 },
     rating: { type: Number, default: 0, min: 0, max: 5 },

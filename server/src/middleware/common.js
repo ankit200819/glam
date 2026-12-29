@@ -1,4 +1,5 @@
 import multer from 'multer';
+import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -9,7 +10,9 @@ import { ApiError } from '../utils/helpers.js';
 import { logger, reportError } from '../utils/logger.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const UPLOAD_DIR = path.resolve(__dirname, '../../uploads');
+export const UPLOAD_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'glamarc-uploads')
+  : path.resolve(__dirname, '../../uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 export const oidParam = (name = 'id') =>

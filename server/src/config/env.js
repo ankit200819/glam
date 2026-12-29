@@ -58,6 +58,11 @@ export const env = {
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || cldUrl.apiKey || '',
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || cldUrl.apiSecret || '',
   CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER || 'glamarc/products',
+  SMTP_HOST: (process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
+  SMTP_PORT: num(process.env.SMTP_PORT, 465),
+  SMTP_EMAIL: (process.env.SMTP_EMAIL || '').trim(),
+  SMTP_APP_PASSWORD: (process.env.SMTP_APP_PASSWORD || '').trim(),
+  SMTP_FROM_NAME: (process.env.SMTP_FROM_NAME || 'Glamarc').trim(),
   SENTRY_DSN: process.env.SENTRY_DSN || '',
 };
 
@@ -92,3 +97,15 @@ export const razorpayConfigured = () =>
 
 export const cloudinaryConfigured = () =>
   Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET);
+
+export function getSmtpConfig() {
+  const host = (process.env.SMTP_HOST ?? env.SMTP_HOST ?? 'smtp.gmail.com').trim();
+  const port = num(process.env.SMTP_PORT, env.SMTP_PORT || 465);
+  const user = (process.env.SMTP_EMAIL ?? env.SMTP_EMAIL ?? '').trim();
+  let pass = (process.env.SMTP_APP_PASSWORD ?? env.SMTP_APP_PASSWORD ?? '').trim();
+  if (host.toLowerCase().includes('gmail.com')) pass = pass.replace(/\s+/g, '');
+  const fromName = (process.env.SMTP_FROM_NAME ?? env.SMTP_FROM_NAME ?? 'Glamarc').trim() || 'Glamarc';
+  const isPlaceholder =
+    /^yourstore@/i.test(user) || /^your16charapppassword$/i.test(pass);
+  return { host, port, user, pass, fromName, configured: Boolean(host && port && user && pass && !isPlaceholder) };
+}

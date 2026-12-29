@@ -10,6 +10,7 @@ const itemSchema = new mongoose.Schema(
     image: String,
     price: { type: Number, required: true },
     qty: { type: Number, required: true, min: 1, max: 10 },
+    commissionPercent: { type: Number, default: 0, min: 0, max: 100 },
   },
   { _id: false }
 );
@@ -30,7 +31,13 @@ const orderSchema = new mongoose.Schema(
     },
     itemsPrice: Number,
     discount: { type: Number, default: 0 },
-    couponCode: String,
+    discountAmount: { type: Number, default: 0 },
+    couponCode: { type: String, uppercase: true, trim: true },
+    influencerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Influencer', default: null, index: true },
+    commissionEarned: { type: Number, default: 0, min: 0 },
+    commissionStatus: { type: String, enum: ['pending', 'paid'], default: 'pending', index: true },
+    commissionPaidAt: { type: Date, default: null },
+    couponReleased: { type: Boolean, default: false },
     shippingPrice: { type: Number, default: 0 },
     totalPrice: { type: Number, required: true },
     paymentMethod: { type: String, enum: ['razorpay', 'cod'], required: true },
@@ -50,6 +57,7 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ influencerId: 1, commissionStatus: 1, createdAt: -1 });
 
 orderSchema.pre('validate', function () {
   if (!this.orderNo) {

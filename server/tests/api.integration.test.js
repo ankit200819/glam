@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
@@ -208,7 +209,7 @@ test('2. Admin RBAC, upload magic-byte verification, products, coupons & contact
   const c1 = await apiCall('/api/admin/coupons', {
     method: 'POST',
     jar: adminJar,
-    body: { code: 'GLAM10', type: 'percent', value: 10, minOrder: 499, maxDiscount: 300 },
+    body: { code: 'GLAM10', discountValue: 240, scope: 'order', perCustomerLimit: 2 },
   });
   assert.equal(c1.status, 201);
 
@@ -292,7 +293,7 @@ test('3. Cart, wishlist, addresses, quote, COD cancel stock restoration & Razorp
   const addrRes = await apiCall('/api/auth/addresses', { method: 'POST', jar, body: addrBody });
   assert.equal(addrRes.status, 201);
 
-  // Quote with GLAM10 (2 * 1200 = 2400 -> 10% = 240 discount -> 2160, free shipping >= 999)
+  // Quote with GLAM10 (2 * 1200 = 2400 -> flat ₹240 discount -> 2160, free shipping >= 999)
   const quoteRes = await apiCall('/api/orders/quote', {
     method: 'POST',
     body: { items: [{ productId: String(product._id), qty: 2 }], couponCode: 'GLAM10' },
@@ -373,6 +374,10 @@ test('4. Built SPA routes, SEO metadata & immutable asset caching headers', asyn
     '/cart',
     '/login',
     '/register',
+    '/admin/influencers',
+    '/admin/coupons',
+    '/admin/product-commissions',
+    '/admin/commission-ledger',
     '/page/about',
     '/page/contact',
     '/page/shipping-policy',
@@ -400,4 +405,491 @@ test('4. Built SPA routes, SEO metadata & immutable asset caching headers', asyn
   const assetRes = await fetch(base + assetMatch[0]);
   assert.equal(assetRes.status, 200);
   assert.ok(assetRes.headers.get('cache-control')?.includes('immutable'));
+});
+
+test('5. Email OTP login: SMTP wire delivery, resend cooldown, wrong-code cap & single-use session issuance', async () => {
+  const delivered = [];
+  const authSeen = [];
+  const smtpServer = net.createServer((socket) => {
+    let state = 'cmd';
+    let buf = '';
+    let msg = { to: '', data: '' };
+    let curUser = '';
+    socket.write('220 mock.smtp.local ESMTP\r\n');
+    socket.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      if (state === 'data') {
+        const endIdx = buf.indexOf('\r\n.\r\n');
+        if (endIdx === -1) return;
+        msg.data = buf.slice(0, endIdx);
+        buf = buf.slice(endIdx + 5);
+        delivered.push({ ...msg });
+        msg = { to: '', data: '' };
+        state = 'cmd';
+        socket.write('250 OK queued\r\n');
+        return;
+      }
+      let idx;
+      while ((idx = buf.indexOf('\r\n')) !== -1) {
+        const line = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        if (state === 'auth_user') {
+          curUser = Buffer.from(line, 'base64').toString('utf8');
+          state = 'auth_pass';
+          socket.write('334 UGFzc3dvcmQ6\r\n');
+        } else if (state === 'auth_pass') {
+          authSeen.push({ user: curUser, pass: Buffer.from(line, 'base64').toString('utf8') });
+          state = 'cmd';
+          socket.write('235 Authentication successful\r\n');
+        } else if (/^EHLO/i.test(line)) {
+          socket.write('250-mock.smtp.local\r\n250 AUTH LOGIN\r\n');
+        } else if (/^AUTH LOGIN/i.test(line)) {
+          state = 'auth_user';
+          socket.write('334 VXNlcm5hbWU6\r\n');
+        } else if (/^MAIL FROM/i.test(line)) {
+          socket.write('250 OK\r\n');
+        } else if (/^RCPT TO/i.test(line)) {
+          msg.to = line;
+          socket.write('250 OK\r\n');
+        } else if (/^DATA/i.test(line)) {
+          state = 'data';
+          socket.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+          break;
+        } else if (/^QUIT/i.test(line)) {
+          socket.write('221 Bye\r\n');
+          socket.end();
+        } else {
+          socket.write('250 OK\r\n');
+        }
+      }
+    });
+  });
+
+  await new Promise((resolve) => smtpServer.listen(0, '127.0.0.1', resolve));
+  const smtpPort = smtpServer.address().port;
+
+  // Test Gmail App Password whitespace stripping with smtp.gmail.com? Keep 127.0.0.1 for mock transport
+  const prevEnv = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_EMAIL: process.env.SMTP_EMAIL,
+    SMTP_APP_PASSWORD: process.env.SMTP_APP_PASSWORD,
+    SMTP_ALLOW_PLAIN: process.env.SMTP_ALLOW_PLAIN,
+  };
+  process.env.SMTP_HOST = '127.0.0.1';
+  process.env.SMTP_PORT = String(smtpPort);
+  process.env.SMTP_EMAIL = 'glamarc@gmail.com';
+  process.env.SMTP_APP_PASSWORD = 'abcd efgh ijkl mnop';
+  process.env.SMTP_ALLOW_PLAIN = 'true';
+
+  try {
+    const email = 'priya.otp@gmail.com';
+    const sent = await apiCall('/api/auth/otp/send', { method: 'POST', body: { email } });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.data.isNewUser, true);
+    assert.equal(sent.data.devMode, false);
+    assert.equal('otp' in sent.data, false, 'OTP must never be returned in HTTP response');
+    assert.equal(delivered.length, 1);
+    assert.equal(authSeen[0].user, 'glamarc@gmail.com');
+
+    // Immediate resend blocked by 45s cooldown
+    const tooSoon = await apiCall('/api/auth/otp/send', { method: 'POST', body: { email } });
+    assert.equal(tooSoon.status, 429);
+
+    const codeMatch = delivered[0].data.match(/Your 6-digit login code is:\s*(\d{6})/);
+    assert.ok(codeMatch, 'Expected 6-digit OTP in delivered SMTP email');
+    const otp = codeMatch[1];
+
+    // Wrong OTP fails with 401 "Incorrect OTP" and unlocks immediate resend
+    const wrongOtp = otp === '000000' ? '111111' : '000000';
+    const badVerify = await apiCall('/api/auth/otp/verify', { method: 'POST', body: { email, otp: wrongOtp } });
+    assert.equal(badVerify.status, 401);
+    assert.equal(badVerify.data.message, 'Incorrect OTP');
+
+    const resent = await apiCall('/api/auth/otp/send', { method: 'POST', body: { email } });
+    assert.equal(resent.status, 200);
+    assert.equal(delivered.length, 2);
+    const freshOtp = delivered[1].data.match(/Your 6-digit login code is:\s*(\d{6})/)[1];
+
+    // Valid resent OTP creates user (role: user) and issues httpOnly cookies
+    const jar = {};
+    const okVerify = await apiCall('/api/auth/otp/verify', {
+      method: 'POST',
+      jar,
+      body: { email, otp: freshOtp, name: 'Priya Nair' },
+    });
+    assert.equal(okVerify.status, 201);
+    assert.equal(okVerify.data.user.name, 'Priya Nair');
+    assert.equal(okVerify.data.user.role, 'user');
+    assert.ok(jar.glamarc_token && jar.glamarc_refresh);
+
+    // Single-use: replaying the same OTP fails with 400
+    const replay = await apiCall('/api/auth/otp/verify', { method: 'POST', body: { email, otp: freshOtp } });
+    assert.equal(replay.status, 400);
+
+    // 5 wrong OTP attempts invalidate a fresh OTP (4 x 401, 5th -> 429, 6th -> 400)
+    const email2 = 'brute.otp@gmail.com';
+    assert.equal((await apiCall('/api/auth/otp/send', { method: 'POST', body: { email: email2 } })).status, 200);
+    const otp2 = delivered[2].data.match(/Your 6-digit login code is:\s*(\d{6})/)[1];
+    const wrong2 = otp2 === '999999' ? '888888' : '999999';
+    for (let i = 0; i < 4; i++) {
+      const r = await apiCall('/api/auth/otp/verify', { method: 'POST', body: { email: email2, otp: wrong2 } });
+      assert.equal(r.status, 401);
+      assert.equal(r.data.message, 'Incorrect OTP');
+    }
+    const fifth = await apiCall('/api/auth/otp/verify', { method: 'POST', body: { email: email2, otp: wrong2 } });
+    assert.equal(fifth.status, 429);
+    assert.equal(fifth.data.message, 'Incorrect OTP. Please resend a new OTP.');
+    assert.equal((await apiCall('/api/auth/otp/verify', { method: 'POST', body: { email: email2, otp: otp2 } })).status, 400);
+
+    // Signup ("Join the Glam Club") short email OTP verification flow:
+    // 1) Duplicate email blocked with 409 on purpose='register'
+    assert.equal(
+      (await apiCall('/api/auth/otp/send', { method: 'POST', body: { email, purpose: 'register' } })).status,
+      409
+    );
+    // 2) New Gmail receives verification OTP, completes signup with chosen password, and can login with password
+    const regEmail = 'glamclub.new@gmail.com';
+    const regSend = await apiCall('/api/auth/otp/send', {
+      method: 'POST',
+      body: { email: regEmail, purpose: 'register' },
+    });
+    assert.equal(regSend.status, 200);
+    const regOtp = delivered[delivered.length - 1].data.match(/Your 6-digit verification code is:\s*(\d{6})/)[1];
+    const regJar = {};
+    const regVerify = await apiCall('/api/auth/otp/verify', {
+      method: 'POST',
+      jar: regJar,
+      body: {
+        purpose: 'register',
+        name: 'Kavya Rao',
+        email: regEmail,
+        phone: '9876501234',
+        password: 'KavyaPass99',
+        otp: regOtp,
+      },
+    });
+    assert.equal(regVerify.status, 201);
+    assert.equal(regVerify.data.user.name, 'Kavya Rao');
+    assert.ok(regJar.glamarc_token);
+    assert.equal(
+      (await apiCall('/api/auth/login', { method: 'POST', body: { email: regEmail, password: 'KavyaPass99' } })).status,
+      200
+    );
+  } finally {
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    smtpServer.close();
+  }
+});
+
+test('6. Influencers, multi-coupons, fixed entire-order commission, atomic race limits, self-referral block, audit logs & ledger CSV', async () => {
+  const adminJar = {};
+  assert.equal(
+    (
+      await apiCall('/api/auth/login', {
+        method: 'POST',
+        jar: adminJar,
+        body: { email: 'admin@glamarc.in', password: 'AdminPassword123' },
+      })
+    ).status,
+    200
+  );
+
+  // Non-admin customer gets 403 on all new admin endpoints
+  const custJar = {};
+  await apiCall('/api/auth/register', {
+    method: 'POST',
+    jar: custJar,
+    body: { name: 'Shopper One', email: 'shopper1@example.com', password: 'Sparkle123', phone: '9111222333' },
+  });
+  for (const [m, u, b] of [
+    ['GET', '/api/admin/influencers'],
+    ['POST', '/api/admin/influencers', { name: 'X', email: 'x@y.co' }],
+    ['POST', '/api/admin/coupons', { code: 'HACK10', discountValue: 50 }],
+    ['PUT', '/api/admin/products/commissions/bulk', { applyToAll: true, commissionPercent: 99 }],
+    ['GET', '/api/admin/commissions/ledger'],
+    ['PUT', '/api/admin/commissions/mark-paid', { orderIds: [new mongoose.Types.ObjectId().toString()] }],
+    ['GET', '/api/admin/audit-logs'],
+  ]) {
+    assert.equal((await apiCall(u, { method: m, jar: custJar, body: b })).status, 403, `${m} ${u}`);
+  }
+
+  // Admin creates 2 products with distinct prices & sets individual commissions (inline + bulk)
+  const prodA = (
+    await apiCall('/api/admin/products', {
+      method: 'POST',
+      jar: adminJar,
+      body: { name: 'Pearl Studs', category: 'Earrings', price: 1000, mrp: 1300, stock: 50 },
+    })
+  ).data.product;
+  const prodB = (
+    await apiCall('/api/admin/products', {
+      method: 'POST',
+      jar: adminJar,
+      body: { name: 'Royal Necklace', category: 'Necklaces', price: 2000, mrp: 2600, stock: 50 },
+    })
+  ).data.product;
+
+  assert.equal(
+    (await apiCall(`/api/admin/products/${prodA._id}/commission`, { method: 'PUT', jar: adminJar, body: { commissionPercent: 10 } })).status,
+    200
+  );
+  assert.equal(
+    (await apiCall('/api/admin/products/commissions/bulk', { method: 'PUT', jar: adminJar, body: { productIds: [prodB._id], commissionPercent: 15 } })).status,
+    200
+  );
+
+  // Admin creates multiple influencers; Influencer 1 owns MULTIPLE coupons (1 item-scoped, 1 store-wide)
+  const inf1Res = await apiCall('/api/admin/influencers', {
+    method: 'POST',
+    jar: adminJar,
+    body: {
+      name: 'Aarohi Kapoor',
+      email: 'aarohi@creator.test',
+      phone: '9988776655',
+      payoutDetails: { method: 'upi', upiId: 'aarohi@upi' },
+      status: 'active',
+    },
+  });
+  assert.equal(inf1Res.status, 201);
+  const inf1 = inf1Res.data.influencer;
+
+  const inf2Res = await apiCall('/api/admin/influencers', {
+    method: 'POST',
+    jar: adminJar,
+    body: {
+      name: 'Kabir Malhotra',
+      email: 'kabir@creator.test',
+      phone: '9911223344',
+      payoutDetails: { method: 'bank', bankInfo: 'HDFC 00112233 IFSC HDFC0001' },
+      status: 'active',
+    },
+  });
+  assert.equal(inf2Res.status, 201);
+
+  const itemCouponRes = await apiCall('/api/admin/coupons', {
+    method: 'POST',
+    jar: adminJar,
+    body: {
+      code: 'AAROHI300',
+      influencerId: inf1._id,
+      discountValue: 300,
+      scope: 'items',
+      applicableProductIds: [prodA._id],
+      usageLimit: 10,
+      perCustomerLimit: 2,
+    },
+  });
+  assert.equal(itemCouponRes.status, 201);
+
+  const raceCouponRes = await apiCall('/api/admin/coupons', {
+    method: 'POST',
+    jar: adminJar,
+    body: {
+      code: 'AAROHIFLAT',
+      influencerId: inf1._id,
+      discountValue: 150,
+      scope: 'order',
+      usageLimit: 2,
+      perCustomerLimit: 1,
+    },
+  });
+  assert.equal(raceCouponRes.status, 201);
+
+  // Coupon code sanitization blocks non-alphanumeric & NoSQL operator injection
+  for (const bad of ['AAROHI$300', 'AAROHI-300', { $ne: '' }]) {
+    const r = await apiCall('/api/coupons/validate', {
+      method: 'POST',
+      jar: custJar,
+      body: { items: [{ productId: prodA._id, qty: 1 }], couponCode: bad },
+    });
+    assert.equal(r.status, 400);
+  }
+
+  // Item-scoped coupon rejected when cart has NO eligible item
+  const ineligible = await apiCall('/api/coupons/validate', {
+    method: 'POST',
+    jar: custJar,
+    body: { items: [{ productId: prodB._id, qty: 1 }], couponCode: 'AAROHI300' },
+  });
+  assert.equal(ineligible.status, 400);
+
+  // Mixed cart: Prod A (₹1000 × 1, 10% comm) + Prod B (₹2000 × 2, 15% comm) with Prod-A-only ₹300 coupon
+  const mixedItems = [
+    { productId: prodA._id, qty: 1 },
+    { productId: prodB._id, qty: 2 },
+  ];
+  const valRes = await apiCall('/api/coupons/validate', {
+    method: 'POST',
+    jar: custJar,
+    body: { items: mixedItems, couponCode: 'aarohi300' },
+  });
+  assert.equal(valRes.status, 200);
+  assert.equal(valRes.data.discountAmount, 300);
+  assert.deepEqual(valRes.data.applicableProductIds, [String(prodA._id)]);
+  assert.equal(valRes.data.itemsPrice, 5000);
+  assert.equal(valRes.data.totalPrice, 4700);
+
+  const shipAddr = {
+    name: 'Shopper One',
+    phone: '9111222333',
+    line1: '21 MG Road',
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    pincode: '560001',
+  };
+
+  // Client attempts to spoof discountAmount, commissionEarned & totalPrice -> server ignores & computes FIXED RULE
+  const ordRes = await apiCall('/api/orders', {
+    method: 'POST',
+    jar: custJar,
+    body: {
+      items: mixedItems,
+      shippingAddress: shipAddr,
+      couponCode: 'AAROHI300',
+      paymentMethod: 'cod',
+      discountAmount: 4999,
+      commissionEarned: 0,
+      totalPrice: 1,
+    },
+  });
+  assert.equal(ordRes.status, 201);
+  assert.equal(ordRes.data.order.discountAmount, 300);
+  assert.equal(ordRes.data.order.totalPrice, 4700);
+  assert.equal(String(ordRes.data.order.influencerId), String(inf1._id));
+  // FIXED RULE: (1000 * 1 * 10%) + (2000 * 2 * 15%) = 100 + 600 = 700 earned across ENTIRE order
+  assert.equal(ordRes.data.order.commissionEarned, 700);
+  assert.equal(ordRes.data.order.commissionStatus, 'pending');
+
+  // Self-referral blocked when customer email OR shipping phone matches Influencer record
+  const selfJar = {};
+  await apiCall('/api/auth/register', {
+    method: 'POST',
+    jar: selfJar,
+    body: { name: 'Aarohi Self', email: 'aarohi@creator.test', password: 'Sparkle123' },
+  });
+  assert.equal(
+    (await apiCall('/api/coupons/validate', { method: 'POST', jar: selfJar, body: { items: mixedItems, couponCode: 'AAROHI300' } })).status,
+    403
+  );
+
+  const phoneSelfJar = {};
+  await apiCall('/api/auth/register', {
+    method: 'POST',
+    jar: phoneSelfJar,
+    body: { name: 'Alt Account', email: 'alt.aarohi@example.com', password: 'Sparkle123' },
+  });
+  assert.equal(
+    (
+      await apiCall('/api/orders', {
+        method: 'POST',
+        jar: phoneSelfJar,
+        body: {
+          items: [{ productId: prodA._id, qty: 1 }],
+          shippingAddress: { ...shipAddr, phone: '9988776655' }, // matches Aarohi's phone!
+          couponCode: 'AAROHI300',
+          paymentMethod: 'cod',
+        },
+      })
+    ).status,
+    403
+  );
+
+  // Atomic perCustomerLimit race test: 4 simultaneous checkouts from custJar on AAROHIFLAT (perCustomerLimit: 1)
+  const perCustRace = await Promise.all(
+    Array.from({ length: 4 }, () =>
+      apiCall('/api/orders', {
+        method: 'POST',
+        jar: custJar,
+        body: {
+          items: [{ productId: prodA._id, qty: 1 }],
+          shippingAddress: shipAddr,
+          couponCode: 'AAROHIFLAT',
+          paymentMethod: 'cod',
+        },
+      })
+    )
+  );
+  assert.equal(perCustRace.filter((r) => r.status === 201).length, 1, 'Only 1 order may win perCustomerLimit=1');
+
+  // Atomic global usageLimit race test: 3 distinct users fire simultaneously for the 1 remaining slot (usageLimit: 2)
+  const racerJars = [phoneSelfJar];
+  for (let i = 0; i < 2; i++) {
+    const j = {};
+    const reg = await apiCall('/api/auth/register', {
+      method: 'POST',
+      jar: j,
+      body: { name: `Racer ${i}`, email: `racer${i}@example.com`, password: 'Sparkle123' },
+    });
+    assert.equal(reg.status, 201);
+    racerJars.push(j);
+  }
+  const globalRace = await Promise.all(
+    racerJars.map((j, idx) =>
+      apiCall('/api/orders', {
+        method: 'POST',
+        jar: j,
+        body: {
+          items: [{ productId: prodA._id, qty: 1 }],
+          shippingAddress: { ...shipAddr, phone: `922233344${idx}` },
+          couponCode: 'AAROHIFLAT',
+          paymentMethod: 'cod',
+        },
+      })
+    )
+  );
+  assert.equal(globalRace.filter((r) => r.status === 201).length, 1, 'Only 1 racer may win final global usageLimit=2 slot');
+
+  const finalRaceCoupon = await Coupon.findOne({ code: 'AAROHIFLAT' });
+  assert.equal(finalRaceCoupon.timesUsed, 2);
+
+  // Influencer detail & Commission Ledger verify running payable total = 700 + 100 + 100 = 900
+  const infDetail = await apiCall(`/api/admin/influencers/${inf1._id}`, { jar: adminJar });
+  assert.equal(infDetail.status, 200);
+  assert.equal(infDetail.data.coupons.length, 2);
+  assert.equal(infDetail.data.influencer.lifetimeEarned, 900);
+  assert.equal(infDetail.data.influencer.pendingTotal, 900);
+
+  const ledgerBefore = await apiCall(`/api/admin/commissions/ledger?influencerId=${inf1._id}`, { jar: adminJar });
+  assert.equal(ledgerBefore.status, 200);
+  assert.equal(ledgerBefore.data.orders.length, 3);
+  const aarohiPayable = ledgerBefore.data.payablesByInfluencer.find((p) => String(p.influencerId) === String(inf1._id));
+  assert.equal(aarohiPayable.pendingTotal, 900);
+
+  // Bulk mark-as-paid zeroes pendingTotal and sets commissionStatus='paid' + commissionPaidAt
+  const paidRes = await apiCall('/api/admin/commissions/mark-paid', {
+    method: 'PUT',
+    jar: adminJar,
+    body: { orderIds: ledgerBefore.data.orders.map((o) => o._id) },
+  });
+  assert.equal(paidRes.status, 200);
+  assert.equal(paidRes.data.updatedCount, 3);
+  assert.equal(paidRes.data.totalPaid, 900);
+
+  const ledgerAfter = await apiCall(`/api/admin/commissions/ledger?influencerId=${inf1._id}`, { jar: adminJar });
+  const aarohiAfter = ledgerAfter.data.payablesByInfluencer.find((p) => String(p.influencerId) === String(inf1._id));
+  assert.equal(aarohiAfter.pendingTotal, 0);
+  assert.equal(aarohiAfter.paidTotal, 900);
+  assert.ok(ledgerAfter.data.orders.every((o) => o.commissionStatus === 'paid' && o.commissionPaidAt));
+
+  // CSV export check
+  const csvRes = await fetch(`${base}/api/admin/commissions/ledger?influencerId=${inf1._id}&format=csv`, {
+    headers: { cookie: cookieHeader(adminJar), 'x-requested-with': 'XMLHttpRequest' },
+  });
+  assert.equal(csvRes.status, 200);
+  assert.ok(csvRes.headers.get('content-type')?.includes('text/csv'));
+  const csvText = await csvRes.text();
+  assert.ok(csvText.includes('Order ID') && csvText.includes('Aarohi Kapoor') && csvText.includes('AAROHI300'));
+
+  // Audit logs record influencer, coupon, product_commission, and commission_payout actions
+  const audits = await apiCall('/api/admin/audit-logs', { jar: adminJar });
+  assert.equal(audits.status, 200);
+  const entityTypes = new Set(audits.data.logs.map((l) => l.entityType));
+  for (const t of ['influencer', 'coupon', 'product_commission', 'commission_payout']) {
+    assert.ok(entityTypes.has(t), `Missing audit log for ${t}`);
+  }
+  assert.ok(audits.data.logs.every((l) => l.adminEmail === 'admin@glamarc.in'));
 });

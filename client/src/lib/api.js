@@ -21,6 +21,7 @@ api.interceptors.response.use(
       cfg &&
       !cfg._retried &&
       !url.includes('/auth/login') &&
+      !url.includes('/auth/otp') &&
       !url.includes('/auth/register') &&
       !url.includes('/auth/refresh')
     ) {

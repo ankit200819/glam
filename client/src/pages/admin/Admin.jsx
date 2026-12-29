@@ -1,28 +1,113 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api, CATEGORIES, errMsg, img, inr } from '../../lib/api';
 import { useAuth, useToast } from '../../context/Store';
 import { Modal, useTitle } from '../../components/Common';
+import {
+  InfluencersSection,
+  CouponsSection,
+  ProductCommissionsSection,
+  CommissionLedgerSection,
+} from './InfluencerAdmin';
+
+const ADMIN_NAV = [
+  ['', 'Dashboard'],
+  ['products', 'Products'],
+  ['product-commissions', 'Product Commissions'],
+  ['influencers', 'Influencers'],
+  ['coupons', 'Coupons'],
+  ['commission-ledger', 'Commission Ledger'],
+  ['orders', 'Orders'],
+  ['users', 'Customers'],
+  ['messages', 'Messages'],
+  ['subscribers', 'Glam Club'],
+];
 
 export default function Admin() {
   useTitle('Admin Dashboard');
   const { logout } = useAuth();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const sub = pathname.replace(/^\/admin\/?/, '').split('/')[0] || '';
+  const currentTitle = ADMIN_NAV.find(([p]) => p === sub)?.[1] || 'Dashboard';
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   return (
     <div className="admin">
-      <aside className="admin-side">
-        <Link to="/"><img src="/images/logo.png" alt="Glamarc" /></Link>
-        {[['', 'Dashboard'], ['products', 'Products'], ['orders', 'Orders'], ['coupons', 'Coupons'], ['users', 'Customers'], ['messages', 'Messages'], ['subscribers', 'Glam Club']].map(([p, l]) => <NavLink key={p} end={p === ''} to={`/admin/${p}`}>{l}</NavLink>)}
-        <div className="admin-spacer" />
-        <Link to="/">← View store</Link>
-        <button style={{ textAlign: 'left', padding: '.7rem 1rem' }} onClick={logout}>Logout</button>
+      <header className="admin-topbar">
+        <button
+          type="button"
+          className="admin-burger"
+          aria-label="Open admin menu"
+          aria-expanded={menuOpen}
+          aria-controls="admin-drawer"
+          onClick={() => setMenuOpen(true)}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <span className="admin-topbar-title">{currentTitle}</span>
+        <Link to="/" className="admin-topbar-logo" aria-label="Glamarc Home">
+          <span className="brand-word">Glamarc</span>
+        </Link>
+      </header>
+
+      {menuOpen && <div className="admin-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+
+      <aside id="admin-drawer" className={`admin-side ${menuOpen ? 'open' : ''}`} aria-label="Admin sidebar">
+        <div className="admin-side-head">
+          <Link to="/" onClick={() => setMenuOpen(false)}>
+            <span className="brand-word">Glamarc</span>
+          </Link>
+          <button
+            type="button"
+            className="admin-close"
+            aria-label="Close admin menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <nav className="admin-nav" aria-label="Admin sections">
+          {ADMIN_NAV.map(([p, l]) => (
+            <NavLink key={p} end={p === ''} to={`/admin/${p}`} onClick={() => setMenuOpen(false)}>
+              {l}
+            </NavLink>
+          ))}
+          <div className="admin-spacer" />
+          <Link to="/" onClick={() => setMenuOpen(false)}>← View store</Link>
+          <button type="button" className="admin-logout" onClick={() => { setMenuOpen(false); logout(); }}>
+            Logout
+          </button>
+        </nav>
       </aside>
+
       <main className="admin-main">
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="products" element={<Products />} />
+          <Route path="product-commissions" element={<ProductCommissionsSection />} />
+          <Route path="influencers" element={<InfluencersSection />} />
+          <Route path="coupons" element={<CouponsSection />} />
+          <Route path="commission-ledger" element={<CommissionLedgerSection />} />
           <Route path="orders" element={<Orders />} />
-          <Route path="coupons" element={<Coupons />} />
           <Route path="users" element={<Users />} />
           <Route path="messages" element={<Messages />} />
           <Route path="subscribers" element={<Subscribers />} />
@@ -65,7 +150,7 @@ function Dashboard() {
   );
 }
 
-const emptyP = { name: '', description: '', category: 'Earrings', price: '', mrp: '', stock: 10, badge: '', material: '', tags: '', images: [], isFeatured: false, isBestSeller: false, isActive: true };
+const emptyP = { name: '', description: '', category: 'Earrings', price: '', mrp: '', commissionPercent: 0, stock: 10, badge: '', material: '', tags: '', images: [], isFeatured: false, isBestSeller: false, isActive: true };
 
 function Products() {
   const [d, load] = useLoad('/admin/products?limit=48');
@@ -74,11 +159,18 @@ function Products() {
   const del = async (p) => { if (!confirm(`Delete "${p.name}"?`)) return; try { await api.delete(`/admin/products/${p._id}`); toast.ok('Deleted'); load(); } catch (e) { toast.err(errMsg(e)); } };
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.8rem' }}><h1 className="page-title">Products</h1><button className="btn" onClick={() => setEdit({ ...emptyP })}>+ Add product</button></div>
+      <div className="admin-head-row"><h1 className="page-title" style={{ margin: 0 }}>Products</h1><button className="btn" onClick={() => setEdit({ ...emptyP })}>+ Add product</button></div>
       <div className="tbl-wrap"><table><thead><tr><th /><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th /></tr></thead>
         <tbody>{(d?.items || []).map((p) => (
-          <tr key={p._id}><td><img src={img(p.images?.[0])} alt={p.name} /></td><td>{p.name}</td><td>{p.category}</td><td>{inr(p.price)} <s style={{ color: 'var(--ink-soft)' }}>{inr(p.mrp)}</s></td><td style={{ color: p.stock < 6 ? '#c0143c' : undefined }}>{p.stock}</td><td><span className={`status ${p.isActive ? 'paid' : 'cancelled'}`}>{p.isActive ? 'active' : 'hidden'}</span></td>
-            <td><button className="rm" onClick={() => setEdit({ ...p, tags: (p.tags || []).join(', ') })}>Edit</button> · <button className="rm" onClick={() => del(p)}>Delete</button></td></tr>))}</tbody></table></div>
+          <tr key={p._id} className="has-media">
+            <td className="c-img"><img src={img(p.images?.[0])} alt={p.name} /></td>
+            <td className="c-name"><b>{p.name}</b></td>
+            <td data-label="Category">{p.category}</td>
+            <td data-label="Price"><span>{inr(p.price)} <s style={{ color: 'var(--ink-soft)' }}>{inr(p.mrp)}</s></span></td>
+            <td data-label="Stock" style={{ color: p.stock < 6 ? '#c0143c' : undefined }}>{p.stock}</td>
+            <td data-label="Status"><span className={`status ${p.isActive ? 'paid' : 'cancelled'}`}>{p.isActive ? 'active' : 'hidden'}</span></td>
+            <td className="c-act"><button className="rm" onClick={() => setEdit({ ...p, tags: (p.tags || []).join(', ') })}>Edit</button><span className="act-sep"> · </span><button className="rm" onClick={() => del(p)}>Delete</button></td>
+          </tr>))}</tbody></table></div>
       <AnimatePresence>{edit && <ProductForm p={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}</AnimatePresence>
     </>
   );
@@ -96,7 +188,7 @@ function ProductForm({ p, onClose, onSaved }) {
   };
   const save = async (e) => {
     e.preventDefault(); setBusy(true);
-    const body = { name: f.name, description: f.description, category: f.category, price: Number(f.price), mrp: Number(f.mrp), stock: Number(f.stock), badge: f.badge, material: f.material, images: f.images, isFeatured: f.isFeatured, isBestSeller: f.isBestSeller, isActive: f.isActive, tags: String(f.tags || '').split(',').map((t) => t.trim()).filter(Boolean) };
+    const body = { name: f.name, description: f.description, category: f.category, price: Number(f.price), mrp: Number(f.mrp), commissionPercent: Number(f.commissionPercent || 0), stock: Number(f.stock), badge: f.badge, material: f.material, images: f.images, isFeatured: f.isFeatured, isBestSeller: f.isBestSeller, isActive: f.isActive, tags: String(f.tags || '').split(',').map((t) => t.trim()).filter(Boolean) };
     try { f._id ? await api.put(`/admin/products/${f._id}`, body) : await api.post('/admin/products', body); toast.ok('Saved ✦'); onSaved(); } catch (er) { toast.err(errMsg(er)); setBusy(false); }
   };
   return (
@@ -112,10 +204,13 @@ function ProductForm({ p, onClose, onSaved }) {
         </div>
         <div className="row3">
           <div className="field"><label>Stock</label><input type="number" min="0" value={f.stock} onChange={on('stock')} /></div>
+          <div className="field"><label>Commission %</label><input type="number" min="0" max="100" step="0.5" value={f.commissionPercent ?? 0} onChange={on('commissionPercent')} /></div>
           <div className="field"><label>Badge</label><select value={f.badge} onChange={on('badge')}>{['', 'Hot', 'New', 'Trending', 'Limited'].map((b) => <option key={b} value={b}>{b || 'None'}</option>)}</select></div>
-          <div className="field"><label>Material</label><input value={f.material} onChange={on('material')} /></div>
         </div>
-        <div className="field"><label>Tags (comma separated)</label><input value={f.tags} onChange={on('tags')} /></div>
+        <div className="row2">
+          <div className="field"><label>Material</label><input value={f.material} onChange={on('material')} /></div>
+          <div className="field"><label>Tags (comma separated)</label><input value={f.tags} onChange={on('tags')} /></div>
+        </div>
         <div className="field"><label>Images (JPG/PNG/WEBP, max 10MB each — original quality)</label><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={upload} />
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', marginTop: '.4rem' }}>{f.images.map((u, i) => <div key={u} style={{ position: 'relative' }}><img src={img(u)} alt="" style={{ width: 64, height: 64, objectFit: 'contain', background: 'var(--blush-200)', borderRadius: 10 }} /><button type="button" aria-label="Remove image" onClick={() => setF({ ...f, images: f.images.filter((_, k) => k !== i) })} style={{ position: 'absolute', top: -6, right: -6, background: 'var(--berry)', color: '#fff', borderRadius: '50%', width: 20, height: 20, fontSize: 12 }}>×</button></div>)}</div></div>
         <div style={{ display: 'flex', gap: '1.2rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
@@ -139,47 +234,54 @@ function Orders() {
     const note = s === 'shipped' ? prompt('Tracking note (courier + AWB), optional') || undefined : undefined;
     try { await api.put(`/admin/orders/${o._id}/status`, { status: s, trackingNote: note }); toast.ok('Order updated'); load(); } catch (e) { toast.err(errMsg(e)); }
   };
+  const markOrderCommissionPaid = async (o) => {
+    try {
+      await api.put('/admin/commissions/mark-paid', { orderIds: [o._id] });
+      toast.ok(`Commission marked paid for ${o.orderNo}`);
+      setOpen(null);
+      load();
+    } catch (e) {
+      toast.err(errMsg(e));
+    }
+  };
   return (
     <>
       <h1 className="page-title">Orders</h1>
       <div className="tabs"><button className={`chip ${!status ? 'on' : ''}`} onClick={() => setStatus('')}>All</button>{STATUSES.map((s) => <button key={s} className={`chip ${status === s ? 'on' : ''}`} onClick={() => setStatus(s)}>{s}</button>)}</div>
-      <div className="tbl-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th /></tr></thead>
+      <div className="tbl-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Influencer / Coupon</th><th>Commission</th><th>Payment</th><th>Status</th><th /></tr></thead>
         <tbody>{(d?.orders || []).map((o) => (
-          <tr key={o._id}><td><b>{o.orderNo}</b><br /><small>{new Date(o.createdAt).toLocaleString('en-IN')}</small></td><td>{o.user?.name}<br /><small>{o.user?.email}</small></td><td>{inr(o.totalPrice)}</td><td><span className={`status ${o.payment.status}`}>{o.paymentMethod === 'cod' ? 'COD' : o.payment.status}</span></td>
-            <td><select value={o.status} onChange={(e) => change(o, e.target.value)} disabled={o.status === 'cancelled'} aria-label="Order status">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></td>
-            <td><button className="rm" onClick={() => setOpen(o)}>Details</button></td></tr>))}</tbody></table></div>
+          <tr key={o._id}>
+            <td className="c-head"><div><b>{o.orderNo}</b><br /><small>{new Date(o.createdAt).toLocaleString('en-IN')}</small></div></td>
+            <td data-label="Customer"><div>{o.user?.name}<br /><small style={{ color: 'var(--ink-soft)' }}>{o.user?.email}</small></div></td>
+            <td data-label="Total"><div>{inr(o.totalPrice)}{(o.discountAmount || o.discount) > 0 && <><br /><small style={{ color: '#1b8a4b' }}>−{inr(o.discountAmount || o.discount)} off</small></>}</div></td>
+            <td data-label="Influencer / Coupon"><div>{o.couponCode ? <><b>{o.couponCode}</b><br /><small style={{ color: 'var(--ink-soft)' }}>{o.influencerId?.name || 'Store Coupon'}</small></> : '—'}</div></td>
+            <td data-label="Commission"><div>{o.commissionEarned > 0 && o.status !== 'cancelled' ? <><b>{inr(o.commissionEarned)}</b> <span className={`status ${o.commissionStatus === 'paid' ? 'paid' : 'pending'}`}>{o.commissionStatus || 'pending'}</span></> : '—'}</div></td>
+            <td data-label="Payment"><span className={`status ${o.payment.status}`}>{o.paymentMethod === 'cod' ? 'COD' : o.payment.status}</span></td>
+            <td data-label="Status"><select value={o.status} onChange={(e) => change(o, e.target.value)} disabled={o.status === 'cancelled'} aria-label="Order status">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></td>
+            <td className="c-act" style={{ whiteSpace: 'nowrap' }}>
+              <button className="rm" onClick={() => setOpen(o)}>Details</button>
+              {o.commissionEarned > 0 && o.status !== 'cancelled' && o.commissionStatus !== 'paid' && (
+                <><span className="act-sep"> · </span><button className="rm" onClick={() => markOrderCommissionPaid(o)}>Mark Paid</button></>
+              )}
+            </td>
+          </tr>))}</tbody></table></div>
       <AnimatePresence>{open && (
         <Modal onClose={() => setOpen(null)}><h3>{open.orderNo}</h3>
           <p style={{ color: 'var(--ink-soft)' }}>{open.shippingAddress.name} · {open.shippingAddress.phone}<br />{open.shippingAddress.line1}, {open.shippingAddress.line2 && `${open.shippingAddress.line2}, `}{open.shippingAddress.city}, {open.shippingAddress.state} - {open.shippingAddress.pincode}</p>
-          {open.items.map((i) => <div className="sum-row" key={i.name}><span>{i.name} × {i.qty}</span><span>{inr(i.price * i.qty)}</span></div>)}
+          {open.items.map((i) => <div className="sum-row" key={i.name}><span>{i.name} × {i.qty}{i.commissionPercent > 0 ? ` (${i.commissionPercent}% comm.)` : ''}</span><span>{inr(i.price * i.qty)}</span></div>)}
+          {(open.discountAmount || open.discount) > 0 && <div className="sum-row" style={{ color: '#1b8a4b' }}><span>Discount ({open.couponCode})</span><span>− {inr(open.discountAmount || open.discount)}</span></div>}
           <div className="sum-row total"><span>Total {open.couponCode && `(${open.couponCode})`}</span><span>{inr(open.totalPrice)}</span></div>
-          {open.payment.razorpayPaymentId && <small>Razorpay payment: {open.payment.razorpayPaymentId}</small>}
+          {open.influencerId && (
+            <div className="panel" style={{ background: 'var(--beige)', marginTop: '.8rem', padding: '.8rem' }}>
+              <div className="sum-row"><span>Influencer</span><b>{open.influencerId.name} ({open.couponCode})</b></div>
+              <div className="sum-row"><span>Commission Earned</span><b>{open.status === 'cancelled' ? inr(0) : inr(open.commissionEarned || 0)} ({open.commissionStatus || 'pending'})</b></div>
+              {open.status !== 'cancelled' && open.commissionStatus !== 'paid' && open.commissionEarned > 0 && (
+                <button type="button" className="btn btn-sm" style={{ marginTop: '.5rem' }} onClick={() => markOrderCommissionPaid(open)}>Mark Commission as Paid</button>
+              )}
+            </div>
+          )}
+          {open.payment.razorpayPaymentId && <small style={{ display: 'block', marginTop: '.6rem' }}>Razorpay payment: {open.payment.razorpayPaymentId}</small>}
         </Modal>)}</AnimatePresence>
-    </>
-  );
-}
-
-function Coupons() {
-  const [d, load] = useLoad('/admin/coupons');
-  const toast = useToast();
-  const [f, setF] = useState({ code: '', type: 'percent', value: 10, minOrder: 0, maxDiscount: 0, description: '' });
-  const add = async (e) => { e.preventDefault(); try { await api.post('/admin/coupons', { ...f, value: Number(f.value), minOrder: Number(f.minOrder), maxDiscount: Number(f.maxDiscount) }); toast.ok('Coupon created'); setF({ ...f, code: '' }); load(); } catch (er) { toast.err(errMsg(er)); } };
-  const toggle = async (c) => { await api.put(`/admin/coupons/${c._id}`, { isActive: !c.isActive }).catch(() => {}); load(); };
-  const del = async (c) => { if (confirm(`Delete ${c.code}?`)) { await api.delete(`/admin/coupons/${c._id}`).catch(() => {}); load(); } };
-  return (
-    <>
-      <h1 className="page-title">Coupons</h1>
-      <form className="panel" onSubmit={add} style={{ marginBottom: '1rem' }}>
-        <div className="row3"><div className="field"><label>Code</label><input required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></div>
-          <div className="field"><label>Type</label><select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="percent">Percent %</option><option value="flat">Flat ₹</option></select></div>
-          <div className="field"><label>Value</label><input type="number" min="1" required value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></div></div>
-        <div className="row3"><div className="field"><label>Min order ₹</label><input type="number" min="0" value={f.minOrder} onChange={(e) => setF({ ...f, minOrder: e.target.value })} /></div>
-          <div className="field"><label>Max discount ₹ (0 = none)</label><input type="number" min="0" value={f.maxDiscount} onChange={(e) => setF({ ...f, maxDiscount: e.target.value })} /></div>
-          <div className="field"><label>Description</label><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div></div>
-        <button className="btn btn-sm">Create coupon</button>
-      </form>
-      <div className="tbl-wrap"><table><thead><tr><th>Code</th><th>Offer</th><th>Min order</th><th>Used</th><th>Active</th><th /></tr></thead>
-        <tbody>{(d?.coupons || []).map((c) => <tr key={c._id}><td><b>{c.code}</b></td><td>{c.type === 'percent' ? `${c.value}%${c.maxDiscount ? ` (max ${inr(c.maxDiscount)})` : ''}` : inr(c.value)}</td><td>{inr(c.minOrder)}</td><td>{c.usedCount}</td><td><input type="checkbox" checked={c.isActive} onChange={() => toggle(c)} aria-label="Active" /></td><td><button className="rm" onClick={() => del(c)}>Delete</button></td></tr>)}</tbody></table></div>
     </>
   );
 }
@@ -192,7 +294,14 @@ function Users() {
     <>
       <h1 className="page-title">Customers ({d?.total ?? '…'})</h1>
       <div className="tbl-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Active</th></tr></thead>
-        <tbody>{(d?.users || []).map((u) => <tr key={u._id}><td>{u.name}</td><td>{u.email}</td><td>{u.role}</td><td>{new Date(u.createdAt).toLocaleDateString('en-IN')}</td><td><input type="checkbox" checked={u.isActive} disabled={u.role === 'admin'} onChange={() => toggle(u)} aria-label="Active" /></td></tr>)}</tbody></table></div>
+        <tbody>{(d?.users || []).map((u) => (
+          <tr key={u._id}>
+            <td className="c-head"><b>{u.name}</b></td>
+            <td data-label="Email">{u.email}</td>
+            <td data-label="Role">{u.role}</td>
+            <td data-label="Joined">{new Date(u.createdAt).toLocaleDateString('en-IN')}</td>
+            <td data-label="Active"><input type="checkbox" checked={u.isActive} disabled={u.role === 'admin'} onChange={() => toggle(u)} aria-label="Active" /></td>
+          </tr>))}</tbody></table></div>
     </>
   );
 }
@@ -212,15 +321,15 @@ function Messages() {
           <tbody>
             {(d?.messages || []).map((m) => (
               <tr key={m._id}>
-                <td><b>{m.name}</b><br /><small>{m.email}{m.phone ? ` · ${m.phone}` : ''}</small></td>
-                <td style={{ maxWidth: 340 }}><b>{m.subject}</b><div style={{ color: 'var(--ink-soft)', whiteSpace: 'pre-wrap' }}>{m.message}</div></td>
-                <td>{m.orderNo || '—'}</td>
-                <td>
+                <td className="c-head"><div><b>{m.name}</b><br /><small style={{ color: 'var(--ink-soft)' }}>{m.email}{m.phone ? ` · ${m.phone}` : ''}</small></div></td>
+                <td className="c-full" data-label="Topic & Message" style={{ maxWidth: 340 }}><b>{m.subject}</b><div style={{ color: 'var(--ink-soft)', whiteSpace: 'pre-wrap' }}>{m.message}</div></td>
+                <td data-label="Order">{m.orderNo || '—'}</td>
+                <td data-label="Status">
                   <select value={m.status} onChange={(e) => setStatus(m._id, e.target.value)} aria-label="Message status">
                     {['new', 'read', 'resolved'].map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </td>
-                <td>{new Date(m.createdAt).toLocaleDateString('en-IN')}</td>
+                <td data-label="Date">{new Date(m.createdAt).toLocaleDateString('en-IN')}</td>
               </tr>
             ))}
           </tbody>
@@ -235,7 +344,7 @@ function Subscribers() {
   return (
     <>
       <h1 className="page-title">Glam Club subscribers</h1>
-      <div className="tbl-wrap"><table><thead><tr><th>Email</th><th>Joined</th></tr></thead><tbody>{(d?.subscribers || []).map((s) => <tr key={s._id}><td>{s.email}</td><td>{new Date(s.createdAt).toLocaleDateString('en-IN')}</td></tr>)}</tbody></table></div>
+      <div className="tbl-wrap"><table><thead><tr><th>Email</th><th>Joined</th></tr></thead><tbody>{(d?.subscribers || []).map((s) => <tr key={s._id}><td className="c-head"><b>{s.email}</b></td><td data-label="Joined">{new Date(s.createdAt).toLocaleDateString('en-IN')}</td></tr>)}</tbody></table></div>
     </>
   );
 }

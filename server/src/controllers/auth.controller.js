@@ -1,7 +1,10 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import User from '../models/User.js';
 import Product from '../models/Product.js';
-import { Cart } from '../models/Misc.js';
+import { Cart, EmailOtp } from '../models/Misc.js';
+import { env } from '../config/env.js';
+import { sendOtpEmail } from '../utils/mailer.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
 import { issueSession, revokeUserSession, loadUser, rotateRefreshSession } from '../middleware/security.js';
 
@@ -21,6 +24,18 @@ export const schemas = {
     phone: phone.optional().or(z.literal('').transform(() => undefined)),
   }),
   login: z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(72) }),
+  otpSend: z.object({
+    email: z.string().trim().toLowerCase().email().max(120),
+    purpose: z.enum(['login', 'register']).optional().default('login'),
+  }),
+  otpVerify: z.object({
+    email: z.string().trim().toLowerCase().email().max(120),
+    otp: z.string().trim().regex(/^\d{6}$/, 'Incorrect OTP'),
+    name: z.string().trim().min(2).max(80).optional().or(z.literal('').transform(() => undefined)),
+    phone: phone.optional().or(z.literal('').transform(() => undefined)),
+    password: password.optional().or(z.literal('').transform(() => undefined)),
+    purpose: z.enum(['login', 'register']).optional().default('login'),
+  }),
   profile: z.object({
     name: z.string().trim().min(2).max(80).optional(),
     phone: phone.optional(),
@@ -62,6 +77,128 @@ export const login = asyncHandler(async (req, res) => {
   }
   await user.resetLoginAttempts();
   await send(res, user);
+});
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_COOLDOWN_MS = 45 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+const hashOtp = (email, otp) =>
+  crypto.createHmac('sha256', env.JWT_SECRET).update(`otp:${email}:${otp}`).digest('hex');
+
+const nameFromEmail = (email) => {
+  const cleaned = email.split('@')[0].replace(/[._+-]+/g, ' ').trim();
+  if (cleaned.length < 2) return 'Glamarc Member';
+  return cleaned
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+    .slice(0, 80);
+};
+
+export const sendOtp = asyncHandler(async (req, res) => {
+  const { email, purpose } = req.body;
+  const existingUser = await User.findOne({ email }).select('+lockUntil');
+  if (purpose === 'register' && existingUser) {
+    throw new ApiError(409, 'An account with this email already exists');
+  }
+  if (existingUser && !existingUser.isActive) throw new ApiError(403, 'Account is disabled');
+  if (existingUser && existingUser.isLocked()) {
+    throw new ApiError(429, 'Too many failed attempts. Try again in 15 minutes.');
+  }
+
+  const prev = await EmailOtp.findOne({ email });
+  if (prev && !(prev.attempts > 0)) {
+    const elapsed = Date.now() - prev.lastSentAt.getTime();
+    if (elapsed < OTP_COOLDOWN_MS) {
+      const waitSec = Math.ceil((OTP_COOLDOWN_MS - elapsed) / 1000);
+      throw new ApiError(429, `Please wait ${waitSec}s before requesting another OTP.`);
+    }
+  }
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const now = new Date();
+  await EmailOtp.findOneAndUpdate(
+    { email },
+    { otpHash: hashOtp(email, otp), attempts: 0, lastSentAt: now, expiresAt: new Date(now.getTime() + OTP_TTL_MS) },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+  );
+
+  let mail;
+  try {
+    mail = await sendOtpEmail({ to: email, otp, purpose });
+  } catch (err) {
+    await EmailOtp.deleteOne({ email });
+    throw err;
+  }
+
+  res.json({
+    success: true,
+    isNewUser: !existingUser,
+    devMode: Boolean(mail.devMode),
+    cooldownSec: Math.ceil(OTP_COOLDOWN_MS / 1000),
+    message: mail.devMode
+      ? 'Dev mode: check the server terminal for your 6-digit OTP.'
+      : `A 6-digit OTP has been sent to ${email}.`,
+  });
+});
+
+export const verifyOtp = asyncHandler(async (req, res) => {
+  const { email, otp, name, phone: userPhone, password: userPassword, purpose } = req.body;
+  if (purpose === 'register' && (!name || !userPassword)) {
+    throw new ApiError(400, 'Full name and password are required');
+  }
+
+  const rec = await EmailOtp.findOne({ email });
+  if (!rec || rec.expiresAt.getTime() <= Date.now()) {
+    if (rec) await EmailOtp.deleteOne({ _id: rec._id });
+    throw new ApiError(400, 'OTP expired or not found. Please request a new code.');
+  }
+
+  const expected = Buffer.from(rec.otpHash, 'hex');
+  const actual = Buffer.from(hashOtp(email, otp), 'hex');
+  const match = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+
+  if (!match) {
+    const attempts = (rec.attempts || 0) + 1;
+    if (attempts >= OTP_MAX_ATTEMPTS) {
+      await EmailOtp.deleteOne({ _id: rec._id });
+      throw new ApiError(429, 'Incorrect OTP. Please resend a new OTP.');
+    }
+    rec.attempts = attempts;
+    await rec.save();
+    throw new ApiError(401, 'Incorrect OTP');
+  }
+
+  await EmailOtp.deleteOne({ _id: rec._id });
+
+  let user = await User.findOne({ email }).select('+loginAttempts +lockUntil +tokenVersion');
+  if (purpose === 'register') {
+    if (user) throw new ApiError(409, 'An account with this email already exists');
+    user = await User.create({
+      name,
+      email,
+      ...(userPhone ? { phone: userPhone } : {}),
+      password: userPassword,
+      role: 'user',
+    });
+    return send(res, user, 201);
+  }
+
+  if (user) {
+    if (!user.isActive) throw new ApiError(403, 'Account is disabled');
+    if (user.isLocked()) throw new ApiError(429, 'Too many failed attempts. Try again in 15 minutes.');
+    await user.resetLoginAttempts();
+    return send(res, user);
+  }
+
+  user = await User.create({
+    name: name || nameFromEmail(email),
+    email,
+    password: `${crypto.randomBytes(24).toString('base64url')}A1`,
+    role: 'user',
+  });
+  await send(res, user, 201);
 });
 
 export const refresh = asyncHandler(async (req, res) => {

@@ -1882,6 +1882,7 @@ h4 {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: .3rem;
@@ -3500,3 +3501,117 @@ body {
 .cookie-bar { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 800; width: min(92vw, 620px); background: var(--cream); color: var(--navy); border: 1px solid var(--line); border-radius: 18px; padding: .75rem 1rem; box-shadow: var(--shadow-l); display: flex; align-items: center; justify-content: space-between; gap: .8rem; font-size: .85rem; }
 .cookie-bar a { color: var(--navy); text-decoration: underline; font-weight: 500; }
 @media (max-width: 900px) { .cookie-bar { bottom: 5.4rem; flex-wrap: wrap; } }
+
+/* Bold purple Glamarc luxury editorial serif wordmark */
+.logo-link { width: auto !important; }
+.brand-word { display: inline-block; font-family: 'Cormorant Garamond', 'Bodoni MT', 'Didot', Georgia, serif; font-size: clamp(2.15rem, 3.4vw, 2.75rem); font-weight: 700; -webkit-text-stroke: 0.45px currentColor; letter-spacing: .04em; color: var(--navy); line-height: 1; }
+.intro-word { font-size: clamp(3.8rem, 12vw, 6.5rem); color: var(--navy); }
+.foot-word { font-size: 2.45rem; color: #fff; }
+.foot-brand p { margin-left: 0 !important; }
+
+/* Admin: purple wordmark, slide-in hamburger drawer + responsive cards on mobile (<=800px) */
+.admin-side .brand-word { color: var(--navy); font-size: 2.6rem; }
+.admin-side-head { text-align: center; margin-bottom: .6rem; }
+.admin-topbar, .admin-scrim, .admin-close, .admin-tb-toggle, .admin-mobile-selectall { display: none; }
+.admin-nav { display: contents; }
+.admin-logout { text-align: left; padding: .7rem 1rem; border-radius: 14px; font-family: var(--f-head); width: 100%; cursor: pointer; transition: background .2s; }
+.admin-logout:hover { background: var(--beige); }
+.admin-head-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .8rem; margin-bottom: 1rem; }
+.admin-toolbar { margin-bottom: 1rem; }
+.admin-tb-body { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.admin-tb-group { display: flex; gap: .7rem; align-items: flex-end; flex-wrap: wrap; }
+.admin-tb-label { font-size: .8rem; display: block; color: var(--ink-soft); margin-bottom: .2rem; }
+.admin-bulk-input { width: 100px; }
+.admin-inline-pct { width: 88px; padding: .35rem .5rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--cream); }
+.admin-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-main select { border: 1.5px solid var(--line); border-radius: 10px; background: var(--cream); padding: .42rem .65rem; max-width: 100%; }
+
+@media (max-width: 800px) {
+  .admin { display: block; min-height: 100vh; }
+
+  /* Sticky mobile top bar: hamburger + page title + compact logo */
+  .admin-topbar { display: flex; align-items: center; gap: .7rem; position: sticky; top: 0; z-index: 60; background: var(--cream); border-bottom: 1px solid var(--line); padding: .6rem .85rem; }
+  .admin-burger { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--beige); color: var(--navy); flex-shrink: 0; cursor: pointer; }
+  .admin-topbar-title { flex: 1; min-width: 0; font-family: var(--f-head); font-size: 1.12rem; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-topbar-logo .brand-word { font-size: 1.35rem; color: var(--navy); white-space: nowrap; }
+
+  /* Slide-in full sidebar drawer */
+  .admin-scrim { display: block; position: fixed; inset: 0; background: rgba(20, 33, 61, .45); z-index: 110; }
+  .admin-side { position: fixed; top: 0; left: 0; bottom: 0; width: min(285px, 84vw); height: 100vh; height: 100dvh; z-index: 120; transform: translateX(-105%); transition: transform .26s var(--ease); display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: .3rem; padding: 1.1rem; border-right: 1px solid var(--line); border-bottom: 0; overflow-y: auto; box-shadow: none; }
+  .admin-side.open { transform: translateX(0); box-shadow: var(--shadow-l); }
+  .admin-side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
+  .admin-side .brand-word { font-size: 2rem; }
+  .admin-close { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--beige); color: var(--navy); cursor: pointer; flex-shrink: 0; }
+  .admin-nav { display: flex; flex-direction: column; gap: .25rem; flex: 1; }
+  .admin-nav a, .admin-nav button { display: block; width: 100%; text-align: left; padding: .7rem .95rem; font-size: .95rem; border-radius: 12px; background: transparent; white-space: normal; }
+  .admin-nav a.active { background: var(--navy); color: var(--pink); }
+  .admin-nav .admin-spacer { display: block; flex: 1; min-height: .8rem; }
+
+  /* Main content spacing & hide duplicate heading shown in top bar */
+  .admin-main { padding: .85rem; width: 100%; min-width: 0; overflow-x: hidden; }
+  .admin-main > .page-title, .admin-head-row .page-title { display: none; }
+  .admin-head-row { margin-bottom: .85rem; }
+  .admin-head-row > .btn, .admin-head-row > div { width: 100%; }
+  .admin-head-row > div .btn { flex: 1; }
+
+  /* Collapsible toolbar & stacked full-width filter/bulk controls */
+  .admin-toolbar { padding: .65rem .85rem; border-radius: 16px; margin-bottom: .8rem; }
+  .admin-tb-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; font-family: var(--f-head); font-size: .94rem; color: var(--navy); padding: .2rem 0; cursor: pointer; }
+  .admin-tb-body { display: none; flex-direction: column; align-items: stretch; gap: .8rem; margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+  .admin-tb-body.open { display: flex; }
+  .admin-tb-group { flex-direction: column; align-items: stretch; gap: .6rem; width: 100%; }
+  .admin-tb-group > div { width: 100%; }
+  .admin-tb-group input, .admin-tb-group select, .admin-tb-group .btn, .admin-bulk-input { width: 100%; }
+  .admin-tb-bulk { padding-top: .7rem; border-top: 1px solid var(--line); }
+  .admin-mobile-selectall { display: flex; align-items: center; justify-content: space-between; padding: .2rem .15rem .65rem; font-size: .88rem; color: var(--navy); font-weight: 500; }
+  .admin-mobile-selectall label { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; }
+  .admin-mobile-selectall input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--navy); }
+
+  /* Every admin table converts into stacked cream cards (no horizontal scroll) */
+  .admin .tbl-wrap { overflow-x: visible; background: transparent; border: 0; border-radius: 0; }
+  .admin .tbl-wrap table { display: block; width: 100%; min-width: 0 !important; border-collapse: separate; }
+  .admin .tbl-wrap thead { display: none; }
+  .admin .tbl-wrap tbody { display: grid; gap: .75rem; }
+  .admin .tbl-wrap tr { position: relative; display: flex; flex-direction: column; gap: .4rem; background: var(--cream); border: 1px solid var(--line); border-radius: 18px; padding: .9rem 1rem; box-shadow: var(--shadow-s); min-width: 0; }
+  .admin .tbl-wrap tr.has-media { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: .75rem; row-gap: .45rem; align-items: center; }
+  .admin .tbl-wrap tr.has-media.has-check { grid-template-columns: 26px 56px minmax(0, 1fr); }
+
+  .admin .tbl-wrap td { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .2rem 0; border: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; font-size: .9rem; }
+  .admin .tbl-wrap td[data-label]::before { content: attr(data-label); font-size: .78rem; font-weight: 600; color: var(--ink-soft); text-align: left; flex-shrink: 0; }
+
+  .admin .tbl-wrap td.c-check { grid-column: 1; grid-row: 1; padding: 0; justify-content: flex-start; width: auto; order: -2; }
+  .admin .tbl-wrap td.c-check input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--navy); cursor: pointer; }
+  .admin .tbl-wrap tr.has-check:not(.has-media) td.c-check { position: absolute; top: .95rem; left: .95rem; }
+  .admin .tbl-wrap tr.has-check:not(.has-media) td.c-head { padding-left: 1.9rem; }
+  .admin .tbl-wrap tr.has-check:not(.has-media) td.c-check:empty { display: none; }
+  .admin .tbl-wrap tr.has-check:not(.has-media) td.c-check:empty ~ td.c-head { padding-left: 0; }
+
+  .admin .tbl-wrap td.c-img { grid-column: 1; grid-row: 1; padding: 0 0 .35rem; justify-content: flex-start; }
+  .admin .tbl-wrap tr.has-check td.c-img { grid-column: 2; }
+  .admin .tbl-wrap td.c-img img { width: 54px; height: 54px; border-radius: 12px; }
+  .admin .tbl-wrap td.c-name { grid-column: 2; grid-row: 1; text-align: left; justify-content: flex-start; padding: 0 0 .35rem; font-size: .96rem; color: var(--navy); }
+  .admin .tbl-wrap tr.has-check td.c-name { grid-column: 3; }
+
+  .admin .tbl-wrap td.c-head { order: -1; justify-content: flex-start; text-align: left; padding-bottom: .45rem; margin-bottom: .1rem; border-bottom: 1px solid var(--line); color: var(--navy); }
+  .admin .tbl-wrap td.c-full { flex-direction: column; align-items: flex-start; text-align: left; max-width: 100% !important; }
+  .admin .tbl-wrap td.c-act { padding-top: .55rem; margin-top: .2rem; border-top: 1px solid var(--line); justify-content: center; flex-wrap: wrap; gap: .5rem; white-space: normal !important; }
+  .admin .tbl-wrap td.c-act:empty { display: none; }
+  .admin .tbl-wrap td.c-act .btn { width: 100%; justify-content: center; }
+  .admin .tbl-wrap td.c-act .act-sep { display: none; }
+  .admin .tbl-wrap td.c-act .rm { background: var(--beige); border-radius: 99px; padding: .38rem .9rem; text-decoration: none; font-weight: 600; color: var(--navy); }
+  .admin .tbl-wrap td.c-empty { justify-content: center; text-align: center; padding: 1.2rem .5rem; }
+
+  .admin-inline-pct { width: 104px; text-align: right; padding: .48rem .65rem; font-size: .95rem; }
+  .admin .tbl-wrap td select { max-width: 170px; }
+
+  /* Dashboard & modals on small screens */
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .stat { padding: .8rem .9rem; border-radius: 16px; }
+  .stat b { font-size: 1.55rem; }
+  .admin-main .sum-row { flex-wrap: wrap; gap: .35rem; }
+  .bars { gap: .3rem; height: 165px; overflow-x: hidden; }
+  .bars div { font-size: .62rem; min-width: 0; }
+  .bars div span:first-child { font-size: .56rem; white-space: nowrap; }
+  .modal { padding: .65rem; }
+  .modal-box { padding: 1.1rem; border-radius: 20px; }
+}

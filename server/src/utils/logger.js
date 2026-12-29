@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 
-const REDACT_KEYS = /pass(word)?|secret|token|cookie|authorization|signature|cvv|pin|key/i;
+const REDACT_KEYS = /pass(word)?|secret|token|cookie|authorization|signature|cvv|pin|otp|key/i;
 
 function scrub(val, depth = 0) {
   if (depth > 4 || val == null) return val;

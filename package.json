@@ -1,1 +1,9 @@
-{ "name": "glamarc", "private": true, "scripts": { "start": "node scripts/start.mjs" } }
+{
+  "name": "glamarc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "build": "npm --prefix client run build"
+  }
+}

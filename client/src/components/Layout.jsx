@@ -73,7 +73,7 @@ export function Header({ showLogo }) {
           <div className="h-left">
             <button className="icon-btn burger" onClick={() => { sound.pop(); setMenu(true); }} aria-label="Open menu"><Icon n="menu" /></button>
             <Link to="/" className="logo-link" aria-label="Glamarc home" onClick={() => sound.pop()}>
-              {showLogo ? <motion.img layoutId="glam-logo" src="/images/logo.png" alt="Glamarc" transition={{ type: 'spring', damping: 26, stiffness: 120 }} /> : <img src="/images/logo.png" alt="Glamarc" style={{ opacity: 0 }} />}
+              {showLogo ? <motion.span layoutId="glam-logo" className="brand-word" transition={{ type: 'spring', damping: 26, stiffness: 120 }}>Glamarc</motion.span> : <span className="brand-word" style={{ opacity: 0 }}>Glamarc</span>}
             </Link>
           </div>
           <nav className="nav" aria-label="Main">{MENUS.map((m) => <NavItem key={m.label} m={m} />)}</nav>
@@ -92,7 +92,7 @@ export function Header({ showLogo }) {
           <motion.div className="mobile-menu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenu(false)}>
             <motion.div className="mobile-panel" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', damping: 28, stiffness: 260 }} onClick={(e) => e.stopPropagation()}>
               <div className="mobile-panel-head">
-                <img src="/images/logo.png" alt="Glamarc" style={{ width: 124 }} />
+                <span className="brand-word">Glamarc</span>
                 <button className="icon-btn" onClick={() => setMenu(false)} aria-label="Close menu"><Icon n="close" /></button>
               </div>
               <Link to="/">Home</Link><Link to="/shop">Shop All</Link>
@@ -196,7 +196,7 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="container foot-grid">
-        <div className="foot-brand"><img src="/images/logo.png" alt="Glamarc" /><p>Shine in Your Own Way ♡</p></div>
+        <div className="foot-brand"><span className="brand-word foot-word">Glamarc</span><p>Shine in Your Own Way ♡</p></div>
         <div><h4>Quick Links</h4><Link to="/">Home</Link><Link to="/shop">Shop</Link><Link to="/page/about">About Us</Link><Link to="/page/contact">Contact Us</Link></div>
         <div><h4>Customer Care</h4><Link to="/page/shipping-policy">Shipping Policy</Link><Link to="/page/return-policy">Return Policy</Link><Link to="/page/privacy-policy">Privacy Policy</Link><Link to="/page/terms">Terms &amp; Conditions</Link><Link to="/page/faqs">FAQs</Link></div>
         <div><h4>Follow Us</h4><div className="socials">{[['ig', 'Instagram', 'https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw=='], ['yt', 'YouTube', 'https://youtube.com'], ['pin', 'Pinterest', 'https://pinterest.com'], ['wa', 'WhatsApp', 'https://wa.me/']].map(([n, l, h]) => <a key={n} href={h} aria-label={l} target="_blank" rel="noreferrer noopener"><Icon n={n} /></a>)}</div></div>

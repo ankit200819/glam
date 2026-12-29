@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import Product, { CATEGORIES, BADGES } from '../models/Product.js';
-import { ApiError, asyncHandler, escapeRegex } from '../utils/helpers.js';
+import { ApiError, asyncHandler, escapeRegex, round2 } from '../utils/helpers.js';
+import { recordAudit } from '../utils/audit.js';
 
 const oid = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
 
@@ -23,6 +24,7 @@ export const schemas = {
     category: z.enum(CATEGORIES),
     price: z.coerce.number().min(1),
     mrp: z.coerce.number().min(1),
+    commissionPercent: z.coerce.number().min(0).max(100).optional(),
     images: z.array(z.string().max(500)).max(8).default([]),
     stock: z.coerce.number().int().min(0).default(0),
     badge: z.enum(BADGES).optional(),
@@ -34,6 +36,15 @@ export const schemas = {
   }),
   id: z.object({ id: oid }),
   slug: z.object({ slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9-]+$/i, 'Invalid product slug') }),
+  commission: z.object({
+    commissionPercent: z.coerce.number().min(0).max(100),
+  }),
+  bulkCommission: z.object({
+    productIds: z.array(oid).max(200).optional(),
+    category: z.enum(CATEGORIES).optional(),
+    applyToAll: z.boolean().optional(),
+    commissionPercent: z.coerce.number().min(0).max(100),
+  }),
 };
 
 const SORTS = {
@@ -91,15 +102,89 @@ export const getProduct = asyncHandler(async (req, res) => {
 
 export const createProduct = asyncHandler(async (req, res) => {
   const p = await Product.create(req.body);
+  if (Number(p.commissionPercent || 0) > 0) {
+    await recordAudit(req, {
+      entityType: 'product_commission',
+      entityId: p._id,
+      action: 'create',
+      changes: { name: p.name, before: 0, after: p.commissionPercent },
+    });
+  }
   res.status(201).json({ success: true, product: p });
 });
 
 export const updateProduct = asyncHandler(async (req, res) => {
   const p = await Product.findById(req.params.id);
   if (!p) throw new ApiError(404, 'Product not found');
+  const beforePct = Number(p.commissionPercent || 0);
   Object.assign(p, req.body);
   await p.save();
+  const afterPct = Number(p.commissionPercent || 0);
+  if (req.body.commissionPercent !== undefined && beforePct !== afterPct) {
+    await recordAudit(req, {
+      entityType: 'product_commission',
+      entityId: p._id,
+      action: 'update',
+      changes: { name: p.name, before: beforePct, after: afterPct },
+    });
+  }
   res.json({ success: true, product: p });
+});
+
+export const updateProductCommission = asyncHandler(async (req, res) => {
+  const p = await Product.findById(req.params.id);
+  if (!p) throw new ApiError(404, 'Product not found');
+  const before = Number(p.commissionPercent || 0);
+  const after = round2(req.body.commissionPercent);
+  p.commissionPercent = after;
+  await p.save();
+  if (before !== after) {
+    await recordAudit(req, {
+      entityType: 'product_commission',
+      entityId: p._id,
+      action: 'update',
+      changes: { name: p.name, before, after },
+    });
+  }
+  res.json({ success: true, product: p });
+});
+
+export const bulkUpdateProductCommissions = asyncHandler(async (req, res) => {
+  const { productIds, category, applyToAll, commissionPercent } = req.body;
+  const after = round2(commissionPercent);
+  let filter;
+  if (productIds?.length) {
+    filter = { _id: { $in: productIds } };
+  } else if (applyToAll) {
+    filter = category ? { category } : {};
+  } else {
+    throw new ApiError(400, 'Select at least one product or choose Apply to All');
+  }
+
+  const beforeDocs = await Product.find(filter).select('_id name commissionPercent');
+  if (!beforeDocs.length) throw new ApiError(404, 'No matching products found');
+
+  await Product.updateMany(filter, { $set: { commissionPercent: after } });
+  const changed = beforeDocs.filter((d) => Number(d.commissionPercent || 0) !== after);
+  if (changed.length) {
+    await recordAudit(req, {
+      entityType: 'product_commission',
+      entityId: 'bulk',
+      action: 'bulk_update',
+      changes: {
+        commissionPercent: after,
+        updatedCount: changed.length,
+        products: changed.slice(0, 50).map((d) => ({
+          id: String(d._id),
+          name: d.name,
+          before: Number(d.commissionPercent || 0),
+          after,
+        })),
+      },
+    });
+  }
+
+  res.json({ success: true, updatedCount: beforeDocs.length, commissionPercent: after });
 });
 
 export const deleteProduct = asyncHandler(async (req, res) => {

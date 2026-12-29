@@ -2,22 +2,10 @@ import { z } from 'zod';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { Coupon, Newsletter, ContactMessage, CONTACT_STATUS } from '../models/Misc.js';
+import { Newsletter, ContactMessage, CONTACT_STATUS } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
 import { uploadOriginalToCloudinary } from '../utils/cloudinary.js';
 import { cloudinaryConfigured } from '../config/env.js';
-
-export const couponSchema = z.object({
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,24}$/, 'Use 3-24 letters/numbers'),
-  description: z.string().max(120).optional(),
-  type: z.enum(['percent', 'flat']),
-  value: z.coerce.number().min(1),
-  maxDiscount: z.coerce.number().min(0).optional(),
-  minOrder: z.coerce.number().min(0).optional(),
-  usageLimit: z.coerce.number().int().min(0).optional(),
-  expiresAt: z.string().datetime().optional().or(z.literal('').transform(() => undefined)),
-  isActive: z.boolean().optional(),
-});
 
 export const subscribeSchema = z.object({ email: z.string().trim().toLowerCase().email().max(120) });
 
@@ -110,20 +98,6 @@ export const setUserActive = asyncHandler(async (req, res) => {
   );
   if (!u) throw new ApiError(404, 'User not found');
   res.json({ success: true, user: u });
-});
-
-// ---- coupons ----
-export const listCoupons = asyncHandler(async (_req, res) => res.json({ success: true, coupons: await Coupon.find().sort({ createdAt: -1 }) }));
-export const createCoupon = asyncHandler(async (req, res) => res.status(201).json({ success: true, coupon: await Coupon.create(req.body) }));
-export const updateCoupon = asyncHandler(async (req, res) => {
-  const c = await Coupon.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
-  if (!c) throw new ApiError(404, 'Coupon not found');
-  res.json({ success: true, coupon: c });
-});
-export const deleteCoupon = asyncHandler(async (req, res) => {
-  const c = await Coupon.findByIdAndDelete(req.params.id);
-  if (!c) throw new ApiError(404, 'Coupon not found');
-  res.json({ success: true });
 });
 
 // ---- newsletter ----

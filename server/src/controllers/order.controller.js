@@ -4,9 +4,13 @@ import { z } from 'zod';
 import { env, razorpayConfigured } from '../config/env.js';
 import Order, { ORDER_STATUS } from '../models/Order.js';
 import Product from '../models/Product.js';
-import { Coupon, Cart } from '../models/Misc.js';
+import { Cart } from '../models/Misc.js';
 import { ApiError, asyncHandler, safeEqual } from '../utils/helpers.js';
-import { computeTotals } from '../utils/pricing.js';
+import {
+  evaluateCartWithCoupon,
+  claimCouponAtomically,
+  releaseCouponAtomically,
+} from '../utils/pricing.js';
 
 const oid = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
 
@@ -28,6 +32,10 @@ export const schemas = {
   quote: z.object({
     items: z.array(z.object({ productId: oid, qty: z.number().int().min(1).max(10) })).max(40),
     couponCode: z.string().trim().max(24).optional().or(z.literal('')),
+  }),
+  validateCoupon: z.object({
+    items: z.array(z.object({ productId: oid, qty: z.number().int().min(1).max(10) })).min(1).max(40),
+    couponCode: z.string().trim().min(1, 'Enter a coupon code').max(24),
   }),
   verify: z.object({
     orderId: oid,
@@ -89,8 +97,18 @@ async function reserveStock(lines) {
 
 export async function restoreStock(order) {
   const r = await Order.updateOne({ _id: order._id, stockRestored: false }, { $set: { stockRestored: true } });
-  if (r.modifiedCount !== 1) return;
-  await Promise.all(order.items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.qty, sold: -i.qty } })));
+  if (r.modifiedCount === 1) {
+    await Promise.all(order.items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.qty, sold: -i.qty } })));
+  }
+  if (order.couponCode) {
+    const cr = await Order.updateOne(
+      { _id: order._id, couponReleased: { $ne: true } },
+      { $set: { couponReleased: true } }
+    );
+    if (cr.modifiedCount === 1) {
+      await releaseCouponAtomically(order.couponCode, order.user);
+    }
+  }
 }
 
 async function markPaid(order, paymentId) {
@@ -104,24 +122,83 @@ async function markPaid(order, paymentId) {
 }
 
 async function finalizeOrderSideEffects(order) {
-  if (order.couponCode) await Coupon.updateOne({ code: order.couponCode }, { $inc: { usedCount: 1 } });
   await Cart.updateOne({ user: order.user }, { $set: { items: [] } });
 }
 
-// ---- public/user ----
-export const quote = asyncHandler(async (req, res) => {
-  const products = await Product.find({ _id: { $in: req.body.items.map((i) => i.productId) }, isActive: true });
+async function buildQuoteLines(rawItems) {
+  if (!rawItems.length) return [];
+  const products = await Product.find({ _id: { $in: rawItems.map((i) => i.productId) }, isActive: true });
   const map = new Map(products.map((p) => [String(p._id), p]));
-  const lines = req.body.items.filter((i) => map.has(i.productId)).map((i) => ({ price: map.get(i.productId).price, qty: i.qty }));
-  const t = await computeTotals(lines, req.body.couponCode);
+  const merged = new Map();
+  for (const i of rawItems) {
+    if (map.has(i.productId)) {
+      merged.set(i.productId, Math.min(10, (merged.get(i.productId) || 0) + i.qty));
+    }
+  }
+  return [...merged].map(([id, qty]) => {
+    const p = map.get(id);
+    return { product: p, price: p.price, qty };
+  });
+}
+
+// ---- public/user ----
+export const validateCoupon = asyncHandler(async (req, res) => {
+  const lines = await buildQuoteLines(req.body.items);
+  if (!lines.length) throw new ApiError(400, 'No valid products in your cart');
+  const t = await evaluateCartWithCoupon({
+    lines,
+    couponCode: req.body.couponCode,
+    user: req.user || null,
+  });
   res.json({
     success: true,
+    valid: true,
+    code: t.coupon.code,
+    influencerId: t.influencer?._id || null,
+    discountType: t.coupon.discountType,
+    discountValue: t.coupon.discountValue,
+    scope: t.coupon.scope,
+    discount: t.discountAmount,
+    discountAmount: t.discountAmount,
+    applicableProductIds: t.applicableProductIds,
+    applicableItems: t.applicableItems,
     itemsPrice: t.itemsPrice,
-    discount: t.discount,
     shippingPrice: t.shippingPrice,
     totalPrice: t.totalPrice,
     freeShippingMin: env.FREE_SHIPPING_MIN,
-    coupon: t.coupon && { code: t.coupon.code, description: t.coupon.description },
+    coupon: {
+      code: t.coupon.code,
+      description: t.coupon.description || '',
+      discountType: t.coupon.discountType,
+      discountValue: t.coupon.discountValue,
+      scope: t.coupon.scope,
+    },
+  });
+});
+
+export const quote = asyncHandler(async (req, res) => {
+  const lines = await buildQuoteLines(req.body.items);
+  const t = await evaluateCartWithCoupon({
+    lines,
+    couponCode: req.body.couponCode,
+    user: req.user || null,
+  });
+  res.json({
+    success: true,
+    itemsPrice: t.itemsPrice,
+    discount: t.discountAmount,
+    discountAmount: t.discountAmount,
+    applicableProductIds: t.applicableProductIds,
+    shippingPrice: t.shippingPrice,
+    totalPrice: t.totalPrice,
+    freeShippingMin: env.FREE_SHIPPING_MIN,
+    coupon: t.coupon && {
+      code: t.coupon.code,
+      description: t.coupon.description || '',
+      discountType: t.coupon.discountType,
+      discountValue: t.coupon.discountValue,
+      scope: t.coupon.scope,
+    },
   });
 });
 
@@ -143,11 +220,25 @@ export const createOrder = asyncHandler(async (req, res) => {
   if (paymentMethod === 'razorpay' && !razorpayConfigured() && !useMock) throw new ApiError(503, 'Online payments are not configured yet');
 
   const lines = await priceLines(items);
-  const totals = await computeTotals(lines, couponCode || undefined);
-  await reserveStock(lines);
+  const totals = await evaluateCartWithCoupon({
+    lines,
+    couponCode: couponCode || undefined,
+    user: req.user,
+    shippingPhone: shippingAddress.phone,
+  });
 
+  let couponClaimed = false;
+  if (totals.coupon) {
+    await claimCouponAtomically(totals.coupon, req.user._id);
+    couponClaimed = true;
+  }
+
+  let stockReserved = false;
   let order;
   try {
+    await reserveStock(lines);
+    stockReserved = true;
+
     order = await Order.create({
       user: req.user._id,
       items: lines.map((l) => ({
@@ -157,11 +248,17 @@ export const createOrder = asyncHandler(async (req, res) => {
         image: l.product.images?.[0],
         price: l.price,
         qty: l.qty,
+        commissionPercent: Number(l.product.commissionPercent || 0),
       })),
       shippingAddress,
       itemsPrice: totals.itemsPrice,
-      discount: totals.discount,
+      discount: totals.discountAmount,
+      discountAmount: totals.discountAmount,
       couponCode: totals.coupon?.code,
+      influencerId: totals.influencer?._id || null,
+      commissionEarned: totals.commissionEarned,
+      commissionStatus: 'pending',
+      commissionPaidAt: null,
       shippingPrice: totals.shippingPrice,
       totalPrice: totals.totalPrice,
       paymentMethod,
@@ -207,7 +304,14 @@ export const createOrder = asyncHandler(async (req, res) => {
       order.status = 'cancelled';
       await order.save();
       await restoreStock(order);
-    } else await Promise.all(lines.map((l) => Product.updateOne({ _id: l.product._id }, { $inc: { stock: l.qty } })));
+    } else {
+      if (stockReserved) {
+        await Promise.all(lines.map((l) => Product.updateOne({ _id: l.product._id }, { $inc: { stock: l.qty } })));
+      }
+      if (couponClaimed && totals.coupon) {
+        await releaseCouponAtomically(totals.coupon.code, req.user._id);
+      }
+    }
     throw e.status ? e : new ApiError(502, 'Could not start payment. Please try again.');
   }
 });
@@ -275,7 +379,9 @@ export const myOrders = asyncHandler(async (req, res) => {
 
 export const getOrder = asyncHandler(async (req, res) => {
   const filter = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, user: req.user._id };
-  const order = await Order.findOne(filter).populate('user', 'name email phone');
+  const order = await Order.findOne(filter)
+    .populate('user', 'name email phone')
+    .populate('influencerId', 'name email phone');
   if (!order) throw new ApiError(404, 'Order not found');
   res.json({ success: true, order });
 });
@@ -297,7 +403,12 @@ export const adminListOrders = asyncHandler(async (req, res) => {
   const filter = {};
   if (ORDER_STATUS.includes(req.query.status)) filter.status = req.query.status;
   const [orders, total] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('user', 'name email'),
+    Order.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate('user', 'name email')
+      .populate('influencerId', 'name email'),
     Order.countDocuments(filter),
   ]);
   res.json({ success: true, orders, total, pages: Math.ceil(total / limit), page });

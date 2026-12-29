@@ -42,9 +42,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (email, password) => { const r = await api.post('/auth/login', { email, password }); setUser(r.data.user); return r.data.user; };
+  const sendOtp = async (email, purpose = 'login') => (await api.post('/auth/otp/send', { email, purpose })).data;
+  const verifyOtp = async (body) => { const r = await api.post('/auth/otp/verify', body); setUser(r.data.user); return r.data.user; };
   const register = async (body) => { const r = await api.post('/auth/register', body); setUser(r.data.user); return r.data.user; };
   const logout = async () => { await api.post('/auth/logout').catch(() => {}); setUser(null); };
-  const value = useMemo(() => ({ user, setUser, ready, login, register, logout, isAdmin: user?.role === 'admin' }), [user, ready]);
+  const value = useMemo(() => ({ user, setUser, ready, login, sendOtp, verifyOtp, register, logout, isAdmin: user?.role === 'admin' }), [user, ready]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 
