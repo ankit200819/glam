@@ -302,25 +302,20 @@ test('3. Cart, wishlist, addresses, quote, COD cancel stock restoration & Razorp
   assert.equal(quoteRes.data.totalPrice, 2160);
   assert.equal(quoteRes.data.shippingPrice, 0);
 
-  // COD order reserves stock, user cancel restores stock
-  const cod = await apiCall('/api/orders', {
+  // First order: COD must be locked (403) until customer completes a paid online order
+  assert.equal((await apiCall('/api/payments/config', { jar })).data.codUnlocked, false);
+  const blockedCod = await apiCall('/api/orders', {
     method: 'POST',
     jar,
     body: {
-      items: [{ productId: String(product._id), qty: 2 }],
+      items: [{ productId: String(product._id), qty: 1 }],
       shippingAddress: addrBody,
-      couponCode: 'GLAM10',
       paymentMethod: 'cod',
     },
   });
-  assert.equal(cod.status, 201);
-  assert.equal((await Product.findById(product._id)).stock, 4);
+  assert.equal(blockedCod.status, 403);
 
-  const cancelled = await apiCall(`/api/orders/${cod.data.order._id}/cancel`, { method: 'PUT', jar });
-  assert.equal(cancelled.status, 200);
-  assert.equal((await Product.findById(product._id)).stock, 6);
-
-  // Online order + mock-pay + tampered signature fail + genuine verify idempotency
+  // Online order + mock-pay + tampered signature fail + genuine verify idempotency (unlocks COD!)
   const online = await apiCall('/api/orders', {
     method: 'POST',
     jar,
@@ -363,6 +358,26 @@ test('3. Cart, wishlist, addresses, quote, COD cancel stock restoration & Razorp
     body: { ...mockSig.data, orderId: online.data.order._id },
   });
   assert.equal(verifiedAgain.status, 200);
+
+  // Now COD is unlocked! COD order reserves stock, user cancel restores stock
+  assert.equal((await apiCall('/api/payments/config', { jar })).data.codUnlocked, true);
+  const stockBeforeCod = (await Product.findById(product._id)).stock;
+  const cod = await apiCall('/api/orders', {
+    method: 'POST',
+    jar,
+    body: {
+      items: [{ productId: String(product._id), qty: 2 }],
+      shippingAddress: addrBody,
+      couponCode: 'GLAM10',
+      paymentMethod: 'cod',
+    },
+  });
+  assert.equal(cod.status, 201);
+  assert.equal((await Product.findById(product._id)).stock, stockBeforeCod - 2);
+
+  const cancelled = await apiCall(`/api/orders/${cod.data.order._id}/cancel`, { method: 'PUT', jar });
+  assert.equal(cancelled.status, 200);
+  assert.equal((await Product.findById(product._id)).stock, stockBeforeCod);
 });
 
 test('4. Built SPA routes, SEO metadata & immutable asset caching headers', async () => {
@@ -750,7 +765,7 @@ test('6. Influencers, multi-coupons, fixed entire-order commission, atomic race 
       items: mixedItems,
       shippingAddress: shipAddr,
       couponCode: 'AAROHI300',
-      paymentMethod: 'cod',
+      paymentMethod: 'razorpay',
       discountAmount: 4999,
       commissionEarned: 0,
       totalPrice: 1,
@@ -808,7 +823,7 @@ test('6. Influencers, multi-coupons, fixed entire-order commission, atomic race 
           items: [{ productId: prodA._id, qty: 1 }],
           shippingAddress: shipAddr,
           couponCode: 'AAROHIFLAT',
-          paymentMethod: 'cod',
+          paymentMethod: 'razorpay',
         },
       })
     )
@@ -836,7 +851,7 @@ test('6. Influencers, multi-coupons, fixed entire-order commission, atomic race 
           items: [{ productId: prodA._id, qty: 1 }],
           shippingAddress: { ...shipAddr, phone: `922233344${idx}` },
           couponCode: 'AAROHIFLAT',
-          paymentMethod: 'cod',
+          paymentMethod: 'razorpay',
         },
       })
     )

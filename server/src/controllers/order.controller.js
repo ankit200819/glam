@@ -202,20 +202,37 @@ export const quote = asyncHandler(async (req, res) => {
   });
 });
 
-export const paymentConfig = (_req, res) =>
+const hasPriorPaidOrder = async (userId) =>
+  Boolean(
+    userId &&
+      (await Order.exists({
+        user: userId,
+        status: { $ne: 'cancelled' },
+        'payment.status': 'paid',
+      }))
+  );
+
+export const paymentConfig = asyncHandler(async (req, res) =>
   res.json({
     success: true,
     keyId: env.RAZORPAY_KEY_ID || null,
     razorpayEnabled: razorpayConfigured() || env.PAYMENT_MOCK,
     mock: env.PAYMENT_MOCK && !razorpayConfigured(),
     codEnabled: env.COD_ENABLED,
+    codUnlocked: req.user ? await hasPriorPaidOrder(req.user._id) : false,
     freeShippingMin: env.FREE_SHIPPING_MIN,
     shippingFee: env.SHIPPING_FEE,
-  });
+  })
+);
 
 export const createOrder = asyncHandler(async (req, res) => {
   const { items, shippingAddress, couponCode, paymentMethod } = req.body;
-  if (paymentMethod === 'cod' && !env.COD_ENABLED) throw new ApiError(400, 'Cash on delivery is not available');
+  if (paymentMethod === 'cod') {
+    if (!env.COD_ENABLED) throw new ApiError(400, 'Cash on delivery is not available');
+    if (!(await hasPriorPaidOrder(req.user._id))) {
+      throw new ApiError(403, 'Cash on Delivery is locked for your first order. Please pay online to unlock COD.');
+    }
+  }
   const useMock = paymentMethod === 'razorpay' && !razorpayConfigured() && env.PAYMENT_MOCK;
   if (paymentMethod === 'razorpay' && !razorpayConfigured() && !useMock) throw new ApiError(503, 'Online payments are not configured yet');
 

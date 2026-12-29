@@ -61,12 +61,21 @@ function Orders() {
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
       {list.map((o) => (
-        <div className="panel" key={o._id}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '.5rem' }}>
-            <div><b>{o.orderNo}</b> <span className={`status ${o.status}`}>{o.status}</span> <span className={`status ${o.payment.status}`}>{o.paymentMethod === 'cod' ? 'COD' : o.payment.status}</span><br /><small style={{ color: 'var(--ink-soft)' }}>{new Date(o.createdAt).toLocaleString('en-IN')}</small></div>
-            <div style={{ textAlign: 'right' }}><b className="price-font">{inr(o.totalPrice)}</b><br /><Link to={`/order/${o._id}`} style={{ color: 'var(--berry)', fontSize: '.88rem' }}>View</Link> {['pending', 'confirmed'].includes(o.status) && <button className="rm" onClick={() => cancel(o._id)}>Cancel</button>}</div>
+        <div className="panel" key={o._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 190, display: 'grid', gap: '.35rem' }}>
+            <div><b>{o.orderNo}</b> <span className={`status ${o.status}`}>{o.status}</span> <span className={`status ${o.payment.status}`}>{o.paymentMethod === 'cod' ? 'COD' : o.payment.status}</span></div>
+            <small style={{ color: 'var(--ink-soft)' }}>{new Date(o.createdAt).toLocaleString('en-IN')}</small>
+            <b className="price-font" style={{ fontSize: '1.1rem', color: 'var(--navy)' }}>{inr(o.totalPrice)}</b>
+            <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', marginTop: '.15rem' }}>
+              <Link to={`/order/${o._id}`} style={{ color: 'var(--navy)', fontWeight: 600, fontSize: '.9rem', textDecoration: 'underline' }}>View</Link>
+              {['pending', 'confirmed'].includes(o.status) && <button className="rm" onClick={() => cancel(o._id)}>Cancel</button>}
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: '.5rem', marginTop: '.6rem' }}>{o.items.slice(0, 5).map((i) => <img key={i.name} src={img(i.image)} alt={i.name} title={i.name} style={{ width: 52, height: 52, objectFit: 'contain', background: 'var(--blush-200)', borderRadius: 10 }} />)}</div>
+          <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end', flexWrap: 'wrap', flexShrink: 0 }}>
+            {o.items.slice(0, 3).map((i) => (
+              <img key={i.name} src={img(i.image)} alt={i.name} title={i.name} style={{ width: 92, height: 92, objectFit: 'cover', background: 'var(--pink-light)', borderRadius: 14, border: '1px solid var(--line)' }} />
+            ))}
+          </div>
         </div>
       ))}
     </div>

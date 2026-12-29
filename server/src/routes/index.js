@@ -83,7 +83,7 @@ r.get('/products', validate(prod.schemas.list, 'query'), prod.listProducts);
 r.get('/products/:slug', validate(prod.schemas.slug, 'params'), prod.getProduct);
 
 // ---------- CHECKOUT / ORDERS / COUPONS ----------
-r.get('/payments/config', ord.paymentConfig);
+r.get('/payments/config', optionalAuth, ord.paymentConfig);
 r.post('/coupons/validate', optionalAuth, orderLimiter, validate(ord.schemas.validateCoupon), ord.validateCoupon);
 r.post('/orders/quote', optionalAuth, validate(ord.schemas.quote), ord.quote);
 r.post('/orders', protect, orderLimiter, validate(ord.schemas.create), ord.createOrder);

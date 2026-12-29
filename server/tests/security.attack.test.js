@@ -77,7 +77,7 @@ test('OWASP A01: IDOR blocked across users on Order read, cancel, and payment ve
     body: {
       items: [{ productId: String(prod._id), qty: 1 }],
       shippingAddress: { name: 'Victim', phone: '9876543210', line1: '12 Park St', city: 'Kolkata', state: 'West Bengal', pincode: '700016' },
-      paymentMethod: 'cod',
+      paymentMethod: 'razorpay',
     },
   });
   assert.equal(orderA.status, 201);

@@ -8,11 +8,13 @@ import { Icon, ScrollBar } from './Common';
 
 export function Announce() {
   const { freeShippingMin } = useConfig();
+  const loc = useLocation();
+  const isPdp = loc.pathname.startsWith('/product/');
   const msgs = [`Free Shipping on Orders Above ₹${freeShippingMin}  |  Use Code: GLAM10 for 10% OFF`, 'New Collection Just Dropped  |  Easy 7-Day Returns', 'Cash on Delivery Available  |  Secure Payments by Razorpay'];
   const [i, setI] = useState(0);
   useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % msgs.length), 4200); return () => clearInterval(t); }, [msgs.length]);
   return (
-    <div className="announce" aria-live="polite">
+    <div className={`announce ${isPdp ? 'hide-pdp-m' : ''}`} aria-live="polite">
       <span className="twinkle" style={{ position: 'static' }}>✦</span>
       <AnimatePresence mode="wait"><motion.span key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.4 }}>{msgs[i].split('|').map((t, k) => <span key={k} className={k ? 'a2' : ''}>{k ? <i>|</i> : null}{t.trim()}</span>)}</motion.span></AnimatePresence>
       <span className="twinkle" style={{ position: 'static', animationDelay: '.6s' }}>✦</span>
@@ -53,35 +55,45 @@ export function Header({ showLogo }) {
   const loc = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [colsOpen, setColsOpen] = useState(false);
+  const [polOpen, setPolOpen] = useState(false);
   const [search, setSearch] = useState(false);
   const [q, setQ] = useState('');
-  const [snd, setSnd] = useState(sound.enabled);
 
   useEffect(() => { const f = () => setScrolled(scrollY > 24); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, []);
-  useEffect(() => { setMenu(false); setSearch(false); }, [loc.pathname, loc.search]);
+  useEffect(() => { setMenu(false); setColsOpen(false); setPolOpen(false); setSearch(false); }, [loc.pathname, loc.search]);
   useEffect(() => { const o = () => setMenu(true); addEventListener('glam-menu', o); return () => removeEventListener('glam-menu', o); }, []);
 
   const go = (e) => { e.preventDefault(); if (q.trim()) { nav(`/shop?q=${encodeURIComponent(q.trim())}`); setQ(''); sound.whoosh(); } };
-  const toggleSound = () => { sound.set(!snd); setSnd(!snd); };
+  const isPdp = loc.pathname.startsWith('/product/');
+  const goBack = () => {
+    sound.pop();
+    if (window.history.length > 1) nav(-1);
+    else nav('/shop');
+  };
 
   return (
     <>
       <ScrollBar />
       <Announce />
-      <header className={`header ${scrolled ? 'scrolled' : ''}`}>
+      <header className={`header ${scrolled ? 'scrolled' : ''} ${isPdp ? 'pdp-hdr' : ''}`}>
         <div className="container header-in">
           <div className="h-left">
-            <button className="icon-btn burger" onClick={() => { sound.pop(); setMenu(true); }} aria-label="Open menu"><Icon n="menu" /></button>
+            {isPdp ? (
+              <button className="icon-btn pdp-back" onClick={goBack} aria-label="Go back">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              </button>
+            ) : null}
+            <button className={`icon-btn burger ${isPdp ? 'hide-pdp-m' : ''}`} onClick={() => { sound.pop(); setMenu(true); }} aria-label="Open menu"><Icon n="menu" /></button>
             <Link to="/" className="logo-link" aria-label="Glamarc home" onClick={() => sound.pop()}>
               {showLogo ? <motion.span layoutId="glam-logo" className="brand-word" transition={{ type: 'spring', damping: 26, stiffness: 120 }}>Glamarc</motion.span> : <span className="brand-word" style={{ opacity: 0 }}>Glamarc</span>}
             </Link>
           </div>
           <nav className="nav" aria-label="Main">{MENUS.map((m) => <NavItem key={m.label} m={m} />)}</nav>
           <div className="header-actions">
-            <button className="icon-btn hide-m" onClick={toggleSound} aria-label={snd ? 'Mute sounds' : 'Unmute sounds'} title={snd ? 'Sound on' : 'Sound off'}><Icon n={snd ? 'sound' : 'mute'} /></button>
             <button className="icon-btn" onClick={() => { sound.pop(); setSearch(true); }} aria-label="Search"><Icon n="search" /></button>
-            <Link className="icon-btn hide-m" to={user ? '/account' : '/login'} aria-label="Account" onClick={() => sound.pop()}><Icon n="user" /></Link>
             <Link className="icon-btn" to="/account?tab=wishlist" aria-label="Wishlist" onClick={() => sound.pop()}><Icon n="heart" /><span className="dot">{user ? wish.length : 0}</span></Link>
+            <Link className={`icon-btn ${isPdp ? '' : 'hide-m'}`} to={user ? '/account' : '/login'} aria-label="Account" onClick={() => sound.pop()}><Icon n="user" /></Link>
             <button className="icon-btn" onClick={() => { sound.whoosh(); setOpen(true); }} aria-label={`Cart, ${count} items`}><Icon n="bag" /><span className="dot">{count}</span></button>
           </div>
         </div>
@@ -90,16 +102,69 @@ export function Header({ showLogo }) {
       <AnimatePresence>
         {menu && (
           <motion.div className="mobile-menu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenu(false)}>
-            <motion.div className="mobile-panel" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', damping: 28, stiffness: 260 }} onClick={(e) => e.stopPropagation()}>
+            <motion.div className="mobile-panel mm-clean" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', damping: 28, stiffness: 260 }} onClick={(e) => e.stopPropagation()}>
               <div className="mobile-panel-head">
                 <span className="brand-word">Glamarc</span>
                 <button className="icon-btn" onClick={() => setMenu(false)} aria-label="Close menu"><Icon n="close" /></button>
               </div>
-              <Link to="/">Home</Link><Link to="/shop">Shop All</Link>
-              {CATEGORIES.map((c) => <Link key={c} to={`/shop?category=${c}`}>{c}</Link>)}
-              <Link to="/blog">Blog</Link><Link to="/page/about">About</Link><Link to="/page/contact">Contact</Link>
-              <button className="mm-btn" onClick={() => { const s = !snd; sound.set(s); setSnd(s); }}>{snd ? '🔊 Sound on' : '🔇 Sound off'}</button>
-              {user ? <button className="mm-btn" onClick={logout}>Logout</button> : <Link to="/login">Login / Register</Link>}
+              <Link to="/" onClick={() => sound.pop()}>Home</Link>
+              <button
+                type="button"
+                className={`mm-toggle ${colsOpen ? 'open' : ''}`}
+                aria-expanded={colsOpen}
+                onClick={() => { sound.pop(); setColsOpen((o) => !o); }}
+              >
+                <span>Collections</span>
+                <Icon n="chev" className="mm-chev" />
+              </button>
+              <AnimatePresence initial={false}>
+                {colsOpen && (
+                  <motion.div
+                    className="mm-sub"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22 }}
+                  >
+                    {CATEGORIES.map((c) => (
+                      <Link key={c} to={`/shop?category=${c}`} onClick={() => sound.pop()}>
+                        {c}
+                      </Link>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <Link to="/shop" onClick={() => sound.pop()}>All Products</Link>
+              <Link to="/page/contact" onClick={() => sound.pop()}>Contact us</Link>
+              <Link to="/page/about" onClick={() => sound.pop()}>About us</Link>
+              <Link to="/account?tab=wishlist" onClick={() => sound.pop()}>My wishlist</Link>
+              <button
+                type="button"
+                className={`mm-toggle ${polOpen ? 'open' : ''}`}
+                aria-expanded={polOpen}
+                onClick={() => { sound.pop(); setPolOpen((o) => !o); }}
+              >
+                <span>Policies &amp; Help</span>
+                <Icon n="chev" className="mm-chev" />
+              </button>
+              <AnimatePresence initial={false}>
+                {polOpen && (
+                  <motion.div
+                    className="mm-sub"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22 }}
+                  >
+                    <Link to="/page/shipping-policy" onClick={() => sound.pop()}>Shipping Policy</Link>
+                    <Link to="/page/return-policy" onClick={() => sound.pop()}>Return Policy</Link>
+                    <Link to="/page/privacy-policy" onClick={() => sound.pop()}>Privacy Policy</Link>
+                    <Link to="/page/terms" onClick={() => sound.pop()}>Terms &amp; Conditions</Link>
+                    <Link to="/page/faqs" onClick={() => sound.pop()}>FAQs</Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              {user && <button type="button" className="mm-btn" onClick={logout}>Logout</button>}
             </motion.div>
           </motion.div>
         )}
@@ -124,6 +189,7 @@ export function BottomNav() {
   const { wish } = useCart();
   const { user } = useAuth();
   const loc = useLocation();
+  if (loc.pathname.startsWith('/product/')) return null;
   const T = [['/', 'Home', 'home'], ['/shop', 'Shop', 'shop'], ['/account?tab=wishlist', 'Wishlist', 'heart'], [user ? '/account' : '/login', 'Account', 'user']];
   return (
     <nav className="bottom-nav" aria-label="Quick navigation">

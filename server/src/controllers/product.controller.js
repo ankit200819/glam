@@ -96,7 +96,28 @@ export const adminListProducts = listFor(true);
 export const getProduct = asyncHandler(async (req, res) => {
   const p = await Product.findOne({ slug: req.params.slug, isActive: true });
   if (!p) throw new ApiError(404, 'Product not found');
-  const related = await Product.find({ category: p.category, _id: { $ne: p._id }, isActive: true }).limit(4);
+  const related = await Product.find({ category: p.category, _id: { $ne: p._id }, isActive: true })
+    .sort({ sold: -1, numReviews: -1 })
+    .limit(8);
+  if (related.length === 0) {
+    if (p.tags?.length) {
+      const byTag = await Product.find({ _id: { $ne: p._id }, isActive: true, tags: { $in: p.tags } })
+        .sort({ sold: -1, numReviews: -1 })
+        .limit(8);
+      related.push(...byTag);
+    }
+    if (related.length < 4) {
+      const exclude = [p._id, ...related.map((r) => r._id)];
+      const byPrice = await Product.find({
+        _id: { $nin: exclude },
+        isActive: true,
+        price: { $gte: Math.round(p.price * 0.7), $lte: Math.round(p.price * 1.3) },
+      })
+        .sort({ sold: -1, numReviews: -1 })
+        .limit(8 - related.length);
+      related.push(...byPrice);
+    }
+  }
   res.json({ success: true, product: p, related });
 });
 

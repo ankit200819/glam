@@ -5,6 +5,9 @@ import { useAuth, useToast } from '../context/Store';
 import { sound } from '../lib/sound';
 import { useTitle } from '../components/Common';
 
+const WA_NUMBER = String(import.meta.env.VITE_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+const WA_URL = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent('Hi Glamarc, I need help with my order')}`;
+
 const POLICIES = {
   about: {
     title: 'About Glamarc',
@@ -435,13 +438,15 @@ export function StaticPage() {
     <div className="page container policy-wrap">
       <h1 className="page-title">{p.title}</h1>
       <p className="policy-meta">{p.updated}</p>
-      <div className="policy-nav">
-        <Link className={`chip ${slug === 'shipping-policy' ? 'on' : ''}`} to="/page/shipping-policy">Shipping Policy</Link>
-        <Link className={`chip ${slug === 'return-policy' ? 'on' : ''}`} to="/page/return-policy">Return Policy</Link>
-        <Link className={`chip ${slug === 'privacy-policy' ? 'on' : ''}`} to="/page/privacy-policy">Privacy Policy</Link>
-        <Link className={`chip ${slug === 'terms' ? 'on' : ''}`} to="/page/terms">Terms &amp; Conditions</Link>
-        <Link className="chip" to="/page/faqs">FAQs</Link>
-      </div>
+      {!['about', 'contact'].includes(slug) && (
+        <div className="policy-nav">
+          <Link className={`chip ${slug === 'shipping-policy' ? 'on' : ''}`} to="/page/shipping-policy">Shipping Policy</Link>
+          <Link className={`chip ${slug === 'return-policy' ? 'on' : ''}`} to="/page/return-policy">Return Policy</Link>
+          <Link className={`chip ${slug === 'privacy-policy' ? 'on' : ''}`} to="/page/privacy-policy">Privacy Policy</Link>
+          <Link className={`chip ${slug === 'terms' ? 'on' : ''}`} to="/page/terms">Terms &amp; Conditions</Link>
+          <Link className="chip" to="/page/faqs">FAQs</Link>
+        </div>
+      )}
       {slug === 'contact' && <ContactForm />}
       <article className="panel policy-body">
         <p className="policy-intro">{p.intro}</p>
@@ -456,7 +461,7 @@ export function StaticPage() {
         <h3>Need help with an order?</h3>
         <p>Reach out to us at <b>support@glamarc.in</b> or browse our quick answers.</p>
         <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Link className="btn btn-sm" to="/page/contact">Contact Us</Link>
+          <a className="btn btn-sm" href={WA_URL} target="_blank" rel="noreferrer noopener">Contact Us</a>
           <Link className="btn btn-ghost btn-sm" to="/page/faqs">Read FAQs</Link>
         </div>
       </div>
