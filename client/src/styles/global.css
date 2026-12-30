@@ -3818,6 +3818,7 @@ a.prof-stat:hover, a.prof-stat:active { background: rgba(59, 10, 69, .03); }
 .prof-modal-head h3 { margin: 0; font-size: 1.08rem; color: #3B0A45; }
 .prof-pw-wrap { position: relative; display: flex; align-items: center; }
 .prof-pw-wrap input { width: 100%; padding-right: 2.6rem; }
+.prof-pw-wrap input::-ms-reveal, .prof-pw-wrap input::-ms-clear { display: none; }
 .prof-eye-btn {
   position: absolute;
   right: .4rem;

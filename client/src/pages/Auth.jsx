@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { errMsg } from '../lib/api';
 import { useAuth, useToast } from '../context/Store';
 import { sound } from '../lib/sound';
-import { Modal, Petals, useTitle } from '../components/Common';
+import { Icon, Modal, Petals, useTitle } from '../components/Common';
 
 function AuthForm({ mode }) {
   const isReg = mode === 'register';
@@ -15,6 +15,7 @@ function AuthForm({ mode }) {
   const loc = useLocation();
   const [method, setMethod] = useState('otp');
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '', otp: '' });
+  const [showPw, setShowPw] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otpInfo, setOtpInfo] = useState({ isNewUser: false, devMode: false });
   const [cooldown, setCooldown] = useState(0);
@@ -28,7 +29,7 @@ function AuthForm({ mode }) {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  if (user) return <Navigate to={to} replace />;
+  if (user) return <Navigate to={user.role === 'admin' && !isReg && to === '/' ? '/admin' : to} replace />;
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const done = (u, isNew) => {
@@ -154,7 +155,12 @@ function AuthForm({ mode }) {
               </div>
               <div className="field">
                 <label htmlFor="pw">Password</label>
-                <input id="pw" type="password" value={f.password} onChange={on('password')} autoComplete="new-password" placeholder="Min 8 chars, letter + number" disabled={otpSent} required />
+                <div className="prof-pw-wrap">
+                  <input id="pw" type={showPw ? 'text' : 'password'} value={f.password} onChange={on('password')} autoComplete="new-password" placeholder="Min 8 chars, letter + number" disabled={otpSent} required />
+                  <button type="button" className="prof-eye-btn" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? 'Hide password' : 'Show password'}>
+                    <Icon n={showPw ? 'eyeOff' : 'eye'} />
+                  </button>
+                </div>
               </div>
 
               {otpSent && (
@@ -229,7 +235,15 @@ function AuthForm({ mode }) {
           ) : (
             <>
               <div className="field"><label htmlFor="e">Email</label><input id="e" type="email" value={f.email} onChange={on('email')} autoComplete="email" required /></div>
-              <div className="field"><label htmlFor="pw">Password</label><input id="pw" type="password" value={f.password} onChange={on('password')} autoComplete="current-password" required /></div>
+              <div className="field">
+                <label htmlFor="pw">Password</label>
+                <div className="prof-pw-wrap">
+                  <input id="pw" type={showPw ? 'text' : 'password'} value={f.password} onChange={on('password')} autoComplete="current-password" required />
+                  <button type="button" className="prof-eye-btn" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? 'Hide password' : 'Show password'}>
+                    <Icon n={showPw ? 'eyeOff' : 'eye'} />
+                  </button>
+                </div>
+              </div>
               {error && <p className="err-text" role="alert">{error}</p>}
               <button className="btn btn-block" disabled={busy}>{busy ? 'Please wait…' : 'Login'}</button>
             </>
