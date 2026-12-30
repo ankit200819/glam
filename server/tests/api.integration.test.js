@@ -13,6 +13,10 @@ process.env.JWT_SECRET = 'integration_test_jwt_secret_min_32_characters_long';
 process.env.PAYMENT_MOCK = 'true';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_integration_test_secret';
 process.env.SERVE_CLIENT = 'true';
+process.env.CLOUDINARY_URL = '';
+process.env.CLOUDINARY_CLOUD_NAME = '';
+process.env.CLOUDINARY_API_KEY = '';
+process.env.CLOUDINARY_API_SECRET = '';
 
 const { createApp } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
@@ -108,9 +112,24 @@ test('1. Auth lifecycle: register, duplicate 409, refresh rotation, password cha
   assert.notEqual(jar.glamarc_refresh, prevRefresh);
 
   // Profile & password change
-  const prof = await apiCall('/api/auth/profile', { method: 'PUT', jar, body: { name: 'Ananya S.' } });
+  const prof = await apiCall('/api/auth/profile', {
+    method: 'PUT',
+    jar,
+    body: { name: 'Ananya S.', phone: '', gender: 'female', dob: '1999-05-14' },
+  });
   assert.equal(prof.status, 200);
   assert.equal(prof.data.user.name, 'Ananya S.');
+  assert.equal(prof.data.user.phone, undefined);
+  assert.equal(prof.data.user.gender, 'female');
+  assert.equal(prof.data.user.dob, '1999-05-14');
+
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+  const avFd = new FormData();
+  avFd.append('avatar', new Blob([png], { type: 'image/png' }), 'avatar.png');
+  const avRes = await apiCall('/api/auth/avatar', { method: 'POST', jar, body: avFd });
+  assert.equal(avRes.status, 200);
+  assert.ok(avRes.data.user.avatar);
+  uploadedFiles.push(avRes.data.user.avatar);
 
   const oldJarSnapshot = { ...jar };
   const pwChange = await apiCall('/api/auth/password', {
@@ -190,7 +209,10 @@ test('2. Admin RBAC, upload magic-byte verification, products, coupons & contact
   const upBad = await apiCall('/api/admin/upload', { method: 'POST', jar: adminJar, body: fdBad });
   assert.equal(upBad.status, 400);
 
-  // Admin creates products & coupon
+  // Seed a temporary placeholder product; adding the first real product must auto-remove it
+  await Product.create({ name: 'Temp Sample Ring', category: 'Rings', price: 499, mrp: 699, stock: 5, isTemp: true });
+
+  // Admin creates products & coupon (also rejects mass-assigning isTemp)
   const p1 = await apiCall('/api/admin/products', {
     method: 'POST',
     jar: adminJar,
@@ -202,9 +224,13 @@ test('2. Admin RBAC, upload magic-byte verification, products, coupons & contact
       stock: 6,
       images: upOk.data.urls,
       isBestSeller: true,
+      isTemp: true,
     },
   });
   assert.equal(p1.status, 201);
+  assert.equal(p1.data.tempRemoved, 1);
+  assert.equal(p1.data.product.isTemp, false);
+  assert.equal(await Product.countDocuments({ isTemp: true }), 0);
 
   const c1 = await apiCall('/api/admin/coupons', {
     method: 'POST',
@@ -907,4 +933,11 @@ test('6. Influencers, multi-coupons, fixed entire-order commission, atomic race 
     assert.ok(entityTypes.has(t), `Missing audit log for ${t}`);
   }
   assert.ok(audits.data.logs.every((l) => l.adminEmail === 'admin@glamarc.in'));
+
+  // Account deletion: admin blocked (400), regular user requires exact DELETE confirmation (400 -> 200)
+  assert.equal((await apiCall('/api/auth/account', { method: 'DELETE', jar: adminJar, body: { confirm: 'DELETE' } })).status, 400);
+  assert.equal((await apiCall('/api/auth/account', { method: 'DELETE', jar: racerJars[1], body: { confirm: 'NO' } })).status, 400);
+  assert.equal((await apiCall('/api/auth/account', { method: 'DELETE', jar: racerJars[1], body: { confirm: 'DELETE' } })).status, 200);
+  assert.equal((await apiCall('/api/auth/me', { jar: racerJars[1] })).data.user, null);
+  assert.equal(await User.findOne({ email: 'racer0@example.com' }), null);
 });

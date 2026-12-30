@@ -6,6 +6,7 @@ import { Cart, EmailOtp } from '../models/Misc.js';
 import { env } from '../config/env.js';
 import { sendOtpEmail } from '../utils/mailer.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
+import { uploadOriginalToCloudinary } from '../utils/cloudinary.js';
 import { issueSession, revokeUserSession, loadUser, rotateRefreshSession } from '../middleware/security.js';
 
 const password = z
@@ -38,8 +39,11 @@ export const schemas = {
   }),
   profile: z.object({
     name: z.string().trim().min(2).max(80).optional(),
-    phone: phone.optional(),
+    phone: z.union([phone, z.literal('')]).optional(),
+    gender: z.enum(['', 'female', 'male', 'prefer_not_to_say']).optional(),
+    dob: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date of birth').optional(),
   }),
+  deleteAccount: z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }) }),
   changePassword: z.object({ currentPassword: z.string().min(1), newPassword: password }),
   address: z.object({
     label: z.string().trim().max(30).optional(),
@@ -178,6 +182,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
     user = await User.create({
       name,
       email,
+      emailVerified: true,
       ...(userPhone ? { phone: userPhone } : {}),
       password: userPassword,
       role: 'user',
@@ -188,6 +193,10 @@ export const verifyOtp = asyncHandler(async (req, res) => {
   if (user) {
     if (!user.isActive) throw new ApiError(403, 'Account is disabled');
     if (user.isLocked()) throw new ApiError(429, 'Too many failed attempts. Try again in 15 minutes.');
+    if (!user.emailVerified) {
+      user.emailVerified = true;
+      await user.save();
+    }
     await user.resetLoginAttempts();
     return send(res, user);
   }
@@ -195,6 +204,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
   user = await User.create({
     name: name || nameFromEmail(email),
     email,
+    emailVerified: true,
     password: `${crypto.randomBytes(24).toString('base64url')}A1`,
     role: 'user',
   });
@@ -216,9 +226,31 @@ export const logout = asyncHandler(async (req, res) => {
 export const me = (req, res) => res.json({ success: true, user: req.user });
 
 export const updateProfile = asyncHandler(async (req, res) => {
-  Object.assign(req.user, req.body);
+  const { phone: nextPhone, ...rest } = req.body;
+  Object.assign(req.user, rest);
+  if (nextPhone === '') req.user.phone = undefined;
+  else if (nextPhone !== undefined) req.user.phone = nextPhone;
   await req.user.save();
   res.json({ success: true, user: req.user });
+});
+
+export const uploadAvatar = asyncHandler(async (req, res) => {
+  const file = req.files?.[0];
+  if (!file) throw new ApiError(400, 'No image received');
+  req.user.avatar = await uploadOriginalToCloudinary(file);
+  await req.user.save();
+  res.json({ success: true, user: req.user });
+});
+
+export const deleteAccount = asyncHandler(async (req, res) => {
+  if (req.user.role === 'admin') {
+    throw new ApiError(400, 'Admin accounts cannot be deleted here');
+  }
+  const userId = req.user._id;
+  await Cart.deleteOne({ user: userId });
+  await User.deleteOne({ _id: userId });
+  await revokeUserSession(res, null);
+  res.json({ success: true });
 });
 
 export const changePassword = asyncHandler(async (req, res) => {

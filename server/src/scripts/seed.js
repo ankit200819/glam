@@ -48,8 +48,8 @@ const P = [
 ];
 
 if ((await Product.countDocuments()) === 0) {
-  for (const p of P) await Product.create(p);
-  console.log(`[seed] ${P.length} products created`);
+  for (const p of P) await Product.create({ ...p, isTemp: true });
+  console.log(`[seed] ${P.length} temporary products created (auto-removed when first real product is added)`);
 } else console.log('[seed] products exist - skipped (use --fresh to reset)');
 
 let sampleInf = await Influencer.findOne({ email: 'aarohi.creator@example.com' });

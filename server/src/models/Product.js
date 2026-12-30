@@ -23,6 +23,7 @@ const productSchema = new mongoose.Schema(
     isFeatured: { type: Boolean, default: false },
     isBestSeller: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true, index: true },
+    isTemp: { type: Boolean, default: false, index: true },
     sold: { type: Number, default: 0 },
   },
   { timestamps: true, toJSON: { virtuals: true } }

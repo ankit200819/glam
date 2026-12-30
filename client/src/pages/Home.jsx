@@ -114,7 +114,7 @@ export default function Home() {
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <SectionTitle sub="Loved by thousands, for a reason ♡">The Best Sellers</SectionTitle>
-          {best === null ? <Skeletons /> : best.length ? <Rail>{best.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</Rail> : <p className="empty">No products yet. Run <code>npm run seed</code> in /server.</p>}
+          {best === null ? <Skeletons /> : best.length ? <Rail>{best.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</Rail> : <p className="empty">No products yet.</p>}
         </div>
       </section>
 
@@ -126,7 +126,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section" style={{ paddingTop: 0, paddingBottom: 0 }}>
         <div className="container">
           <Reveal className="hamper-hero">
             <img className="hamper-bg" src="/images/pendant-banner.webp" alt="Hand displaying Glamarc glossy pendants on pink silk" loading="lazy" />

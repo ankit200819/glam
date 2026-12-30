@@ -1,10 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, LayoutGroup } from 'framer-motion';
 import { useAuth } from './context/Store';
 import { BottomNav, CartDrawer, Footer, Header } from './components/Layout';
 import { CookieNotice, ErrorBoundary, SparkleCursor } from './components/Common';
-import Intro from './components/Intro';
 import Home from './pages/Home';
 
 const Shop = lazy(() => import('./pages/Shop'));
@@ -42,12 +40,12 @@ export function RequireAuth({ admin = false }) {
   return <Outlet />;
 }
 
-function Shell({ introDone }) {
+function Shell() {
   const loc = useLocation();
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
-      <Header showLogo={introDone} />
+      <Header showLogo />
       <main id="main-content" key={loc.pathname} className="page-fade">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
@@ -62,43 +60,32 @@ function Shell({ introDone }) {
 }
 
 export default function App() {
-  const [showIntro, setShowIntro] = useState(() => { try { return !sessionStorage.getItem('glam_intro'); } catch { return true; } });
-  const [introDone, setIntroDone] = useState(!showIntro);
-  const done = useCallback(() => {
-    try { sessionStorage.setItem('glam_intro', '1'); } catch { /* ignore */ }
-    setShowIntro(false);
-    setIntroDone(true);
-  }, []);
-
   return (
     <ErrorBoundary>
-      <LayoutGroup>
-        <SparkleCursor />
-        <ScrollTop />
-        <AnimatePresence>{showIntro && <Intro onDone={done} />}</AnimatePresence>
-        <Routes>
-          <Route element={<Shell introDone={introDone} />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/shop" element={<Shop />} />
-            <Route path="/product/:slug" element={<ProductPage />} />
-            <Route path="/blog" element={<Blog />} />
-            <Route path="/blog/:slug" element={<BlogPost />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/page/:slug" element={<StaticPage />} />
-            <Route element={<RequireAuth />}>
-              <Route path="/checkout" element={<Checkout />} />
-              <Route path="/order/:id" element={<OrderPage />} />
-              <Route path="/account" element={<Account />} />
-            </Route>
-            <Route path="*" element={<NotFound />} />
+      <SparkleCursor />
+      <ScrollTop />
+      <Routes>
+        <Route element={<Shell />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/shop" element={<Shop />} />
+          <Route path="/product/:slug" element={<ProductPage />} />
+          <Route path="/blog" element={<Blog />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/page/:slug" element={<StaticPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/order/:id" element={<OrderPage />} />
+            <Route path="/account/*" element={<Account />} />
           </Route>
-          <Route element={<RequireAuth admin />}>
-            <Route path="/admin/*" element={<Suspense fallback={<PageLoader />}><Admin /></Suspense>} />
-          </Route>
-        </Routes>
-      </LayoutGroup>
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        <Route element={<RequireAuth admin />}>
+          <Route path="/admin/*" element={<Suspense fallback={<PageLoader />}><Admin /></Suspense>} />
+        </Route>
+      </Routes>
     </ErrorBoundary>
   );
 }

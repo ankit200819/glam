@@ -23,7 +23,11 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 120 },
+    emailVerified: { type: Boolean, default: false },
     phone: { type: String, match: /^[6-9]\d{9}$/ },
+    avatar: { type: String, default: '', maxlength: 500 },
+    gender: { type: String, enum: ['', 'female', 'male', 'prefer_not_to_say'], default: '' },
+    dob: { type: String, default: '', match: /^$|^\d{4}-\d{2}-\d{2}$/ },
     password: { type: String, required: true, select: false },
     role: { type: String, enum: ['user', 'admin'], default: 'user', index: true },
     addresses: [addressSchema],

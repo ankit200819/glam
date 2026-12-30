@@ -32,6 +32,13 @@ const otpVerifyLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: 'Too many OTP verification attempts. Please try again later.' },
 });
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many account requests. Please try again later.' },
+});
 const orderLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 30,
@@ -66,7 +73,9 @@ r.post('/auth/refresh', authLimiter, auth.refresh);
 r.post('/auth/logout', auth.logout);
 r.get('/auth/me', optionalAuth, (req, res) => res.json({ success: true, user: req.user || null }));
 r.put('/auth/profile', protect, validate(auth.schemas.profile), auth.updateProfile);
+r.post('/auth/avatar', protect, accountLimiter, upload.array('avatar', 1), verifyUploadedImages, auth.uploadAvatar);
 r.put('/auth/password', protect, authLimiter, validate(auth.schemas.changePassword), auth.changePassword);
+r.delete('/auth/account', protect, accountLimiter, validate(auth.schemas.deleteAccount), auth.deleteAccount);
 
 r.post('/auth/addresses', protect, validate(auth.schemas.address), auth.addAddress);
 r.put('/auth/addresses/:id', protect, validate(oidParam(), 'params'), validate(auth.schemas.address.partial()), auth.updateAddress);

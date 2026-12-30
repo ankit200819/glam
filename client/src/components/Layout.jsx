@@ -92,7 +92,7 @@ export function Header({ showLogo }) {
           <nav className="nav" aria-label="Main">{MENUS.map((m) => <NavItem key={m.label} m={m} />)}</nav>
           <div className="header-actions">
             <button className="icon-btn" onClick={() => { sound.pop(); setSearch(true); }} aria-label="Search"><Icon n="search" /></button>
-            <Link className="icon-btn" to="/account?tab=wishlist" aria-label="Wishlist" onClick={() => sound.pop()}><Icon n="heart" /><span className="dot">{user ? wish.length : 0}</span></Link>
+            <Link className="icon-btn" to="/account/wishlist" aria-label="Wishlist" onClick={() => sound.pop()}><Icon n="heart" /><span className="dot">{user ? wish.length : 0}</span></Link>
             <Link className={`icon-btn ${isPdp ? '' : 'hide-m'}`} to={user ? '/account' : '/login'} aria-label="Account" onClick={() => sound.pop()}><Icon n="user" /></Link>
             <button className="icon-btn" onClick={() => { sound.whoosh(); setOpen(true); }} aria-label={`Cart, ${count} items`}><Icon n="bag" /><span className="dot">{count}</span></button>
           </div>
@@ -137,7 +137,7 @@ export function Header({ showLogo }) {
               <Link to="/shop" onClick={() => sound.pop()}>All Products</Link>
               <Link to="/page/contact" onClick={() => sound.pop()}>Contact us</Link>
               <Link to="/page/about" onClick={() => sound.pop()}>About us</Link>
-              <Link to="/account?tab=wishlist" onClick={() => sound.pop()}>My wishlist</Link>
+              <Link to="/account/wishlist" onClick={() => sound.pop()}>My wishlist</Link>
               <button
                 type="button"
                 className={`mm-toggle ${polOpen ? 'open' : ''}`}
@@ -190,13 +190,20 @@ export function BottomNav() {
   const { user } = useAuth();
   const loc = useLocation();
   if (loc.pathname.startsWith('/product/')) return null;
-  const T = [['/', 'Home', 'home'], ['/shop', 'Shop', 'shop'], ['/account?tab=wishlist', 'Wishlist', 'heart'], [user ? '/account' : '/login', 'Account', 'user']];
+  const T = [['/', 'Home', 'home'], ['/shop', 'Shop', 'shop'], ['/account/wishlist', 'Wishlist', 'heart'], [user ? '/account' : '/login', 'Account', 'user']];
   return (
     <nav className="bottom-nav" aria-label="Quick navigation">
       {T.map(([to, l, ic]) => {
-        const on = to === '/' ? loc.pathname === '/' : loc.pathname + loc.search === to || (to === '/shop' && loc.pathname === '/shop') || (l === 'Account' && ['/account', '/login'].includes(loc.pathname) && !loc.search.includes('wishlist'));
+        const isWish = loc.pathname === '/account/wishlist' || (loc.pathname === '/account' && loc.search.includes('wishlist'));
+        const on = to === '/'
+          ? loc.pathname === '/'
+          : l === 'Wishlist'
+            ? isWish
+            : l === 'Account'
+              ? (loc.pathname.startsWith('/account') && !isWish) || loc.pathname === '/login'
+              : loc.pathname === to;
         return (
-          <Link key={l} to={to} className={on ? 'on' : ''} onClick={() => sound.pop()}>
+          <Link key={l} to={to} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => sound.pop()}>
             <span className="bn-ic"><Icon n={ic} />{l === 'Wishlist' && <span className="dot">{user ? wish.length : 0}</span>}</span>{l}
             {on && <motion.i layoutId="bn-underline" className="bn-line" />}
           </Link>

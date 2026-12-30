@@ -123,6 +123,8 @@ export const getProduct = asyncHandler(async (req, res) => {
 
 export const createProduct = asyncHandler(async (req, res) => {
   const p = await Product.create(req.body);
+  // First real product wipes any temporary seeded placeholder products
+  const removed = await Product.deleteMany({ isTemp: true });
   if (Number(p.commissionPercent || 0) > 0) {
     await recordAudit(req, {
       entityType: 'product_commission',
@@ -131,7 +133,7 @@ export const createProduct = asyncHandler(async (req, res) => {
       changes: { name: p.name, before: 0, after: p.commissionPercent },
     });
   }
-  res.status(201).json({ success: true, product: p });
+  res.status(201).json({ success: true, product: p, tempRemoved: removed.deletedCount });
 });
 
 export const updateProduct = asyncHandler(async (req, res) => {
