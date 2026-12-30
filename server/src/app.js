@@ -77,12 +77,30 @@ export function createApp() {
   });
 
   app.use(
-    cors({
-      origin: (origin, cb) =>
-        !origin || env.CLIENT_URLS.includes(origin) ? cb(null, true) : cb(new Error('Not allowed by CORS')),
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'X-Requested-With'],
+    cors((req, cb) => {
+      const origin = req.header('Origin');
+      let sameHost = false;
+      if (origin) {
+        try {
+          const originHost = new URL(origin).host.toLowerCase();
+          const reqHost = (req.header('host') || '').split(',')[0].trim().toLowerCase();
+          const fwdHost = process.env.VERCEL
+            ? (req.header('x-forwarded-host') || '').split(',')[0].trim().toLowerCase()
+            : '';
+          sameHost = Boolean((reqHost && originHost === reqHost) || (fwdHost && originHost === fwdHost));
+        } catch {
+          sameHost = false;
+        }
+      }
+      if (origin && !sameHost && !env.CLIENT_URLS.includes(origin)) {
+        return cb(new Error('Not allowed by CORS'));
+      }
+      cb(null, {
+        origin: Boolean(origin),
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'DELETE'],
+        allowedHeaders: ['Content-Type', 'X-Requested-With'],
+      });
     })
   );
   app.use(compression());
