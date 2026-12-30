@@ -38,10 +38,12 @@ export const env = {
   COOKIE_SECURE: bool(process.env.COOKIE_SECURE, isProd),
   COOKIE_SAMESITE: process.env.COOKIE_SAMESITE || 'lax',
   FORCE_HTTPS: bool(process.env.FORCE_HTTPS, isProd),
-  CLIENT_URLS: (process.env.CLIENT_URL || 'http://localhost:5173')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  CLIENT_URLS: [
+    ...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()),
+    ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+      .filter(Boolean)
+      .map((h) => (h.startsWith('http') ? h : `https://${h}`)),
+  ].filter(Boolean),
   SERVER_URL: process.env.SERVER_URL || 'http://localhost:5000',
   SERVE_CLIENT: bool(process.env.SERVE_CLIENT, false),
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || '',

@@ -170,6 +170,9 @@ export class ErrorBoundary extends Component {
   static getDerivedStateFromError() {
     return { hasError: true };
   }
+  componentDidCatch(err) {
+    console.error('[Glamarc ErrorBoundary]', err);
+  }
   render() {
     if (!this.state.hasError) return this.props.children;
     return (

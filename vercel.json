@@ -1,11 +1,12 @@
 {
   "version": 2,
-  "installCommand": "npm --prefix server install && npm --prefix client install",
+  "installCommand": "npm --prefix server install --omit=dev && npm --prefix client install",
   "buildCommand": "npm --prefix client run build",
   "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "server/**"
+      "includeFiles": "server/src/**",
+      "excludeFiles": "server/{tests,uploads}/**"
     }
   },
   "rewrites": [

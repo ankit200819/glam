@@ -55,7 +55,14 @@ const CartCtx = createContext(null);
 export const useCart = () => useContext(CartCtx);
 
 const slim = (p) => ({ _id: p._id, name: p.name, slug: p.slug, price: p.price, mrp: p.mrp, images: p.images, stock: p.stock, category: p.category });
-const load = () => { try { return JSON.parse(localStorage.getItem('glam_cart') || '[]'); } catch { return []; } };
+const load = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('glam_cart') || '[]');
+    return Array.isArray(raw) ? raw.filter((i) => i?.product?._id && Number(i.qty) > 0) : [];
+  } catch {
+    return [];
+  }
+};
 
 export function CartProvider({ children }) {
   const { user } = useAuth();
@@ -137,6 +144,10 @@ const CfgCtx = createContext({ freeShippingMin: 999, shippingFee: 79, codEnabled
 export const useConfig = () => useContext(CfgCtx);
 export function ConfigProvider({ children }) {
   const [cfg, setCfg] = useState({ freeShippingMin: 999, shippingFee: 79, codEnabled: true, razorpayEnabled: false });
-  useEffect(() => { api.get('/payments/config').then((r) => setCfg(r.data)).catch(() => {}); }, []);
+  useEffect(() => {
+    api.get('/payments/config')
+      .then((r) => { if (r.data && typeof r.data.freeShippingMin === 'number') setCfg(r.data); })
+      .catch(() => {});
+  }, []);
   return <CfgCtx.Provider value={cfg}>{children}</CfgCtx.Provider>;
 }

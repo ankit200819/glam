@@ -83,9 +83,10 @@ export default function Home() {
   const [hampers, setHampers] = useState(null);
 
   useEffect(() => {
-    api.get('/products', { params: { bestseller: 'true', limit: 8, sort: 'popular' } }).then((r) => setBest(r.data.items)).catch(() => setBest([]));
-    api.get('/products', { params: { limit: 12, sort: 'new' } }).then((r) => setFresh(r.data.items.filter((p) => p.category !== 'Gifts'))).catch(() => setFresh([]));
-    api.get('/products', { params: { category: 'Gifts', limit: 8, sort: 'new' } }).then((r) => setHampers(r.data.items)).catch(() => setHampers([]));
+    const list = (r) => (Array.isArray(r?.data?.items) ? r.data.items : []);
+    api.get('/products', { params: { bestseller: 'true', limit: 8, sort: 'popular' } }).then((r) => setBest(list(r))).catch(() => setBest([]));
+    api.get('/products', { params: { limit: 12, sort: 'new' } }).then((r) => setFresh(list(r).filter((p) => p.category !== 'Gifts'))).catch(() => setFresh([]));
+    api.get('/products', { params: { category: 'Gifts', limit: 8, sort: 'new' } }).then((r) => setHampers(list(r))).catch(() => setHampers([]));
   }, []);
 
   return (

@@ -24,7 +24,9 @@ export default function Shop() {
     if (category) params.category = category;
     if (sp.get('minPrice')) params.minPrice = sp.get('minPrice');
     if (sp.get('maxPrice')) params.maxPrice = sp.get('maxPrice');
-    api.get('/products', { params }).then((r) => setData(r.data)).catch(() => setData({ items: [], total: 0, pages: 0 }));
+    api.get('/products', { params })
+      .then((r) => setData(Array.isArray(r.data?.items) ? r.data : { items: [], total: 0, pages: 0 }))
+      .catch(() => setData({ items: [], total: 0, pages: 0 }));
   }, [sp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k, v) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); if (k !== 'page') n.delete('page'); setSp(n); sound.pop(); };

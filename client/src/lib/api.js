@@ -9,10 +9,20 @@ export const api = axios.create({
   timeout: 20000,
 });
 
-// Silent refresh interceptor: if an access token expires mid-session, refresh once and retry
+// Silent refresh interceptor + non-JSON guard (prevents SPA HTML fallbacks from crashing React state)
 let refreshing = null;
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    if (res.config?.responseType !== 'blob' && (typeof res.data !== 'object' || res.data === null)) {
+      const e = new Error('Invalid API response');
+      e.response = {
+        status: 502,
+        data: { message: 'API returned HTML instead of JSON. On Vercel, set Root Directory to empty (repo root), not "client".' },
+      };
+      return Promise.reject(e);
+    }
+    return res;
+  },
   async (err) => {
     const cfg = err?.config;
     const url = cfg?.url || '';
