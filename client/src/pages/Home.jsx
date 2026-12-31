@@ -171,7 +171,7 @@ export default function Home() {
       <section className="stories-band">
         <div className="container">
           <div className="stories-head">
-            <span className="stories-star" aria-hidden="true">✦</span>
+            <img src="/images/glamarc-emblem.webp" alt="Glamarc Jewellery & Gifts" className="stories-logo" onClick={() => sound.logo()} />
             <h2>Glam Stories</h2>
             <p>Real words from real glam girls</p>
           </div>

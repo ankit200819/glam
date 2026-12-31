@@ -15,9 +15,7 @@ export function Announce() {
   useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % msgs.length), 4200); return () => clearInterval(t); }, [msgs.length]);
   return (
     <div className={`announce ${isPdp ? 'hide-pdp-m' : ''}`} aria-live="polite">
-      <span className="twinkle" style={{ position: 'static' }}>✦</span>
       <AnimatePresence mode="wait"><motion.span key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.4 }}>{msgs[i].split('|').map((t, k) => <span key={k} className={k ? 'a2' : ''}>{k ? <i>|</i> : null}{t.trim()}</span>)}</motion.span></AnimatePresence>
-      <span className="twinkle" style={{ position: 'static', animationDelay: '.6s' }}>✦</span>
     </div>
   );
 }
@@ -104,7 +102,7 @@ export function Header({ showLogo }) {
           <motion.div className="mobile-menu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenu(false)}>
             <motion.div className="mobile-panel mm-clean" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', damping: 28, stiffness: 260 }} onClick={(e) => e.stopPropagation()}>
               <div className="mobile-panel-head">
-                <span className="brand-word" onClick={() => sound.logo()} style={{ cursor: 'pointer' }}>Glamarc</span>
+                <img src="/images/glamarc-emblem.webp" alt="Glamarc Jewellery & Gifts" className="mm-head-logo" onClick={() => sound.logo()} />
                 <button className="icon-btn" onClick={() => setMenu(false)} aria-label="Close menu"><Icon n="close" /></button>
               </div>
               <Link to="/" onClick={() => sound.pop()}>Home</Link>
@@ -273,6 +271,7 @@ export function Footer() {
         <div><h4>Quick Links</h4><Link to="/">Home</Link><Link to="/shop">Shop</Link><Link to="/page/about">About Us</Link><Link to="/page/contact">Contact Us</Link></div>
         <div><h4>Customer Care</h4><Link to="/page/shipping-policy">Shipping Policy</Link><Link to="/page/return-policy">Return Policy</Link><Link to="/page/privacy-policy">Privacy Policy</Link><Link to="/page/terms">Terms &amp; Conditions</Link><Link to="/page/faqs">FAQs</Link></div>
         <div><h4>Follow Us</h4><div className="socials">{[['ig', 'Instagram', 'https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw=='], ['yt', 'YouTube', 'https://youtube.com'], ['pin', 'Pinterest', 'https://pinterest.com'], ['wa', 'WhatsApp', 'https://wa.me/']].map(([n, l, h]) => <a key={n} href={h} aria-label={l} target="_blank" rel="noreferrer noopener"><Icon n={n} /></a>)}</div></div>
+        <div className="foot-emblem"><img src="/images/glamarc-emblem.webp" alt="Glamarc Jewellery & Gifts" onClick={() => sound.logo()} /></div>
         <div className="signoff-wrap"><div className="signoff">Stay Pretty. Stay Glam.</div><svg viewBox="0 0 220 14" aria-hidden="true"><path d="M2 9C40 2 90 2 150 7s55 2 68-3" fill="none" stroke="#F8C8DC" strokeWidth="2.4" strokeLinecap="round" /></svg></div>
       </div>
       <div className="foot-bottom"><div className="container foot-bottom-in"><span>© {new Date().getFullYear()} Glamarc. All rights reserved.</span></div></div>
