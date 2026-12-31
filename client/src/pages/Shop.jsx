@@ -34,7 +34,8 @@ export default function Shop() {
   const activeCount = [category, sp.get('minPrice'), sp.get('maxPrice'), sort !== 'new' ? sort : ''].filter(Boolean).length;
 
   return (
-    <div className="page container">
+    <div className="lux-paper-sec">
+      <div className="page container">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.8rem', marginBottom: '1rem' }}>
         <h1 className="page-title" style={{ marginBottom: 0 }}>{q ? <>Results for “{q}”</> : category || 'All Jewellery'}</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.7rem' }}>
@@ -91,6 +92,7 @@ export default function Shop() {
           </>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }

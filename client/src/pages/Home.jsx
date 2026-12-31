@@ -112,14 +112,14 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section lux-paper-sec" style={{ paddingTop: '2.2rem' }}>
         <div className="container">
           <SectionTitle sub="Loved by thousands, for a reason ♡">The Best Sellers</SectionTitle>
           {best === null ? <Skeletons /> : best.length ? <Rail>{best.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</Rail> : <p className="empty">No products yet.</p>}
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section lux-paper-sec" style={{ paddingTop: 0 }}>
         <div className="container">
           <SectionTitle sub="Fresh sparkle, just landed">New Arrivals</SectionTitle>
           {fresh === null ? <Skeletons /> : <Rail>{fresh.slice(0, 8).map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</Rail>}
@@ -144,7 +144,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section lux-paper-sec" style={{ paddingTop: '1.6rem' }}>
         <div className="container">
           <SectionTitle sub="Curated gift boxes wrapped in blush elegance ♡">Hampers</SectionTitle>
           <Reveal className="hamper-hero">

@@ -1,37 +1,86 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import { img, inr, pct } from '../lib/api';
+import { motion } from 'framer-motion';
+import { img, pct } from '../lib/api';
 import { useCart } from '../context/Store';
-import { sound } from '../lib/sound';
-import { Icon, Stars } from './Common';
+import { Icon } from './Common';
+
+const rs = (n) => 'Rs.' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+function getFabricTone(p) {
+  const hay = `${p.name || ''} ${p.material || ''} ${(p.tags || []).join(' ')} ${p.category || ''}`.toLowerCase();
+  if (/diamond|silver|crystal|platinum|rhodium|white/.test(hay)) return 'fabric-blue';
+  if (/rose|pink|blush|pearl|bow/.test(hay)) return 'fabric-pink';
+  return 'fabric-linen';
+}
 
 export default function ProductCard({ p, index = 0 }) {
   const { add, wish, toggleWish } = useCart();
   const liked = wish.includes(p._id);
   const off = pct(p.mrp, p.price);
-  const ref = useRef(null);
-  // subtle 3D tilt that follows the pointer
-  const mx = useMotionValue(0), my = useMotionValue(0);
-  const rx = useSpring(useTransform(my, [-0.5, 0.5], [5, -5]), { stiffness: 200, damping: 20 });
-  const ry = useSpring(useTransform(mx, [-0.5, 0.5], [-6, 6]), { stiffness: 200, damping: 20 });
-  const onMove = (e) => { if (e.pointerType !== 'mouse') return; const r = ref.current.getBoundingClientRect(); mx.set((e.clientX - r.left) / r.width - 0.5); my.set((e.clientY - r.top) / r.height - 0.5); };
-  const leave = () => { mx.set(0); my.set(0); };
+  const fabric = getFabricTone(p);
+  const tornVariant = `torn-${index % 3}`;
+  const rating = Number(p.rating || 4.8).toFixed(1);
 
   return (
-    <motion.article ref={ref} className={`pcard ${p.stock < 1 ? 'oos' : ''}`} style={{ rotateX: rx, rotateY: ry, transformPerspective: 900 }} onPointerMove={onMove} onPointerLeave={leave} onMouseEnter={sound.tink}
-      initial={{ opacity: 0, y: 36 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.7, delay: (index % 4) * 0.08, ease: [0.22, 1, 0.36, 1] }}>
-      <Link to={`/product/${p.slug}`} className={`pimg ${p.images?.[1] ? 'has-alt' : ''}`} onClick={() => sound.pop()}>
-        {(off > 0 || p.badge) && <span className={`badge ${p.badge === 'Hot' ? 'hot' : ''} ${p.badge ? '' : 'num'}`}>{p.badge || `-${off}%`}</span>}
-        <img src={img(p.images?.[0])} alt={p.name} loading="lazy" />
-        {p.images?.[1] && <img src={img(p.images[1])} alt="" className="pimg-alt" loading="lazy" />}
-      </Link>
-      <button className={`heart ${liked ? 'on' : ''}`} onClick={() => toggleWish(p)} aria-label={liked ? 'Remove from wishlist' : 'Add to wishlist'}><Icon n="heart" /></button>
-      <div className="pinfo">
-        <Link to={`/product/${p.slug}`} className="pname">{p.name}</Link>
-        <div className="pprice"><b>{inr(p.price)}</b>{p.mrp > p.price && <s>{inr(p.mrp)}</s>}</div>
-        <Stars rating={p.rating} count={p.numReviews} />
-        <button className="btn btn-block btn-sm" onClick={() => add(p)} disabled={p.stock < 1}>{p.stock < 1 ? 'Sold out' : <><Icon n="bag" className="btn-ic" /> Add to Cart</>}</button>
+    <motion.article
+      className={`pcard lux-card ${p.stock < 1 ? 'oos' : ''}`}
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-40px' }}
+      transition={{ duration: 0.55, delay: (index % 3) * 0.07, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <div className="lux-media">
+        <div className="lux-torn-shadow">
+          <Link
+            to={`/product/${p.slug}`}
+            className={`pimg lux-torn ${tornVariant} ${fabric} ${p.images?.[1] ? 'has-alt' : ''}`}
+          >
+            <img src={img(p.images?.[0])} alt={p.name} loading="lazy" decoding="async" />
+            {p.images?.[1] && <img src={img(p.images[1])} alt="" className="pimg-alt" loading="lazy" decoding="async" />}
+            {p.stock < 1 && <span className="lux-oos">Sold out</span>}
+          </Link>
+        </div>
+        <button
+          type="button"
+          className={`lux-heart ${liked ? 'on' : ''}`}
+          onClick={() => toggleWish(p)}
+          aria-label={liked ? 'Remove from wishlist' : 'Add to wishlist'}
+          aria-pressed={liked}
+        >
+          <Icon n="heart" />
+        </button>
+      </div>
+
+      <div className="lux-body">
+        <span className="lux-brand">GLAMARC</span>
+        <div className="lux-title-row">
+          <Link to={`/product/${p.slug}`} className="lux-title">{p.name}</Link>
+          <span className="lux-rate" aria-label={`Rated ${rating} out of 5`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 2.5 2.95 6 6.62.96-4.79 4.67 1.13 6.59L12 17.6l-5.91 3.12 1.13-6.59-4.79-4.67 6.62-.96L12 2.5z" />
+            </svg>
+            {rating}
+          </span>
+        </div>
+
+        <div className="lux-price-row">
+          <div className="lux-prices">
+            <b className="lux-price">{rs(p.price)}</b>
+            {p.mrp > p.price && <s className="lux-mrp">{rs(p.mrp)}</s>}
+            {off > 0 && <span className="lux-off">{off}% OFF</span>}
+          </div>
+          <button
+            type="button"
+            className="lux-bag"
+            onClick={() => add(p)}
+            disabled={p.stock < 1}
+            aria-label={p.stock < 1 ? 'Out of stock' : `Add ${p.name} to bag`}
+            title={p.stock < 1 ? 'Sold out' : 'Add to bag'}
+          >
+            <Icon n="bag" />
+          </button>
+        </div>
       </div>
     </motion.article>
   );
@@ -40,7 +89,7 @@ export default function ProductCard({ p, index = 0 }) {
 export function Rail({ children, autoMs = 0 }) {
   const ref = useRef(null);
   const paused = useRef(false);
-  const by = (d) => { sound.pop(); ref.current.scrollBy({ left: d * ref.current.clientWidth * 0.8, behavior: 'smooth' }); };
+  const by = (d) => { ref.current.scrollBy({ left: d * ref.current.clientWidth * 0.85, behavior: 'smooth' }); };
 
   useEffect(() => {
     if (!autoMs || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -63,6 +112,6 @@ export function Rail({ children, autoMs = 0 }) {
   );
 }
 
-export const Skeletons = ({ n = 4 }) => (
-  <div className="grid-p">{Array.from({ length: n }, (_, i) => <div key={i} className="pcard" style={{ minHeight: 330, opacity: 0.55, animation: 'float 2s ease-in-out infinite' }} />)}</div>
+export const Skeletons = ({ n = 3 }) => (
+  <div className="grid-p">{Array.from({ length: n }, (_, i) => <div key={i} className="pcard lux-card lux-skel" />)}</div>
 );

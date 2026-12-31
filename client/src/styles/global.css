@@ -4219,6 +4219,361 @@ a.prof-stat:hover, a.prof-stat:active { background: rgba(59, 10, 69, .03); }
 .ot-line.done { background: var(--navy); }
 .ot-ic { width: 34px; height: 32px; display: grid; place-items: center; color: #9c91ab; }
 .ot-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ============ LUXURY TORN-PAPER PRODUCT CARDS (GLAMARC BOUTIQUE) ============ */
+:root {
+  --torn-0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 360' preserveAspectRatio='none'%3E%3Cpath fill='%23000' d='M16,44 L26,41 L38,34 L52,21 L66,11 L78,15 L91,14 L100,8 L116,12 L131,11 L143,19 L158,15 L174,18 L187,13 L204,23 L222,20 L240,26 L258,23 L278,20 L299,18 L319,12 L337,7 L354,10 L369,9 L382,17 L393,17 L395,95 L394,188 L396,276 L395,342 L382,345 L366,347 L350,343 L337,336 L325,339 L313,332 L299,319 L288,322 L277,328 L263,330 L248,334 L233,341 L217,351 L201,351 L184,356 L168,358 L151,352 L134,346 L117,348 L98,355 L78,358 L58,354 L42,344 L29,343 L18,336 L16,319 L11,309 L16,294 L16,216 L17,128 Z'/%3E%3C/svg%3E");
+  --torn-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 360' preserveAspectRatio='none'%3E%3Cpath fill='%23000' d='M15,36 L28,31 L43,19 L59,13 L75,9 L93,16 L110,12 L127,18 L146,11 L164,15 L183,22 L201,17 L220,24 L239,18 L259,13 L278,17 L297,10 L316,14 L335,9 L354,15 L371,12 L385,22 L394,26 L395,112 L393,205 L395,294 L393,344 L378,348 L361,342 L344,346 L327,338 L311,326 L295,329 L279,322 L262,331 L245,337 L228,348 L210,353 L192,349 L174,356 L156,351 L138,344 L121,350 L102,357 L83,353 L64,356 L46,347 L31,341 L18,334 L14,316 L17,298 L15,212 L17,118 Z'/%3E%3C/svg%3E");
+  --torn-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 360' preserveAspectRatio='none'%3E%3Cpath fill='%23000' d='M17,40 L31,36 L47,24 L63,12 L81,15 L98,9 L117,14 L136,10 L154,18 L172,14 L191,20 L210,25 L229,19 L248,23 L267,16 L286,12 L305,17 L324,10 L343,8 L361,13 L378,11 L393,20 L395,104 L394,196 L395,286 L394,341 L379,346 L363,349 L347,341 L331,334 L315,338 L299,324 L283,320 L268,329 L251,335 L235,344 L218,352 L200,355 L183,350 L165,357 L147,351 L129,345 L111,351 L92,356 L73,354 L54,349 L37,342 L22,337 L15,321 L12,306 L16,288 L15,204 L16,114 Z'/%3E%3C/svg%3E");
+}
+
+.lux-paper-sec {
+  background-color: #F8F5EF;
+  background-image:
+    radial-gradient(rgba(180, 152, 108, .055) 1px, transparent 0),
+    radial-gradient(rgba(75, 23, 109, .03) 1px, transparent 0);
+  background-size: 26px 26px, 38px 38px;
+  background-position: 0 0, 13px 17px;
+}
+
+.grid-p {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.65rem;
+  align-items: stretch;
+}
+
+.carousel .rail {
+  grid-auto-columns: calc((100% - 2.8rem) / 3);
+  gap: 1.4rem;
+  padding: .6rem .25rem 1.6rem;
+}
+
+.pcard.lux-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #FFFFFF;
+  border: 0;
+  border-radius: 24px;
+  padding: .9rem .9rem 1.15rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .07);
+  transition: transform .38s var(--ease), box-shadow .38s var(--ease);
+}
+
+.pcard.lux-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 16px 38px rgba(28, 22, 14, .11);
+}
+
+.pcard.lux-skel {
+  min-height: 390px;
+  background: linear-gradient(110deg, #fff 30%, #F8F5EF 50%, #fff 70%);
+  background-size: 200% 100%;
+}
+
+.lux-media {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.lux-torn-shadow {
+  filter: drop-shadow(0 3px 7px rgba(32, 24, 16, .08));
+}
+
+.pimg.lux-torn {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.04 / 1;
+  border-radius: 0;
+  overflow: hidden;
+  -webkit-mask-image: var(--torn-0);
+  mask-image: var(--torn-0);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.pimg.lux-torn.torn-1 { -webkit-mask-image: var(--torn-1); mask-image: var(--torn-1); }
+.pimg.lux-torn.torn-2 { -webkit-mask-image: var(--torn-2); mask-image: var(--torn-2); }
+
+.pimg.lux-torn::after { display: none; }
+
+/* Curated photography fabric backdrops per jewellery type */
+.pimg.fabric-blue {
+  background: radial-gradient(circle at 30% 25%, #EDF3FB 0%, #CEE0F3 52%, #B5CCE6 100%);
+}
+.pimg.fabric-pink {
+  background: radial-gradient(circle at 30% 25%, #FDF0F5 0%, #F7D7E5 52%, #ECC0D4 100%);
+}
+.pimg.fabric-linen {
+  background: radial-gradient(circle at 30% 25%, #FAF5EA 0%, #EDE2CE 54%, #DFD0B5 100%);
+}
+
+.pcard.lux-card .pimg.lux-torn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.01);
+  transition: transform .65s var(--ease), opacity .4s var(--ease);
+}
+
+.pcard.lux-card:hover .pimg.lux-torn img {
+  transform: scale(1.07);
+}
+
+.pcard.lux-card:hover .pimg.lux-torn.has-alt img:first-of-type,
+.pcard.lux-card:focus-within .pimg.lux-torn.has-alt img:first-of-type {
+  opacity: 0;
+}
+
+.pcard.lux-card:hover .pimg.lux-torn.has-alt .pimg-alt,
+.pcard.lux-card:focus-within .pimg.lux-torn.has-alt .pimg-alt {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.lux-oos {
+  position: absolute;
+  left: 1rem;
+  bottom: 1.15rem;
+  z-index: 2;
+  padding: .24rem .7rem;
+  border-radius: 99px;
+  background: rgba(24, 24, 27, .78);
+  color: #fff;
+  font-family: var(--f-body);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.lux-heart {
+  position: absolute;
+  top: .8rem;
+  right: .85rem;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform .24s var(--ease);
+}
+.lux-heart:hover { transform: scale(1.16); }
+.lux-heart:focus-visible { outline: 2px solid #C69749; outline-offset: 2px; }
+.lux-heart svg {
+  width: 22px;
+  height: 22px;
+  stroke: #FFFFFF;
+  stroke-width: 1.9;
+  fill: rgba(0, 0, 0, .12);
+  filter: drop-shadow(0 1.5px 4px rgba(0, 0, 0, .38));
+  transition: fill .25s, stroke .25s, transform .25s;
+}
+.lux-heart.on svg {
+  fill: #E11D48;
+  stroke: #FFFFFF;
+  animation: beat .45s;
+}
+
+.lux-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: .65rem .45rem 0;
+  gap: .32rem;
+}
+
+.lux-brand {
+  font-family: var(--f-body);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: #C59B57;
+  line-height: 1.2;
+}
+
+.lux-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+}
+
+.lux-title {
+  font-family: var(--f-body);
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: #1A1A1A;
+  line-height: 1.32;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color .2s;
+}
+.lux-title:hover { color: var(--navy); }
+
+.lux-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  flex-shrink: 0;
+  font-family: var(--f-body);
+  font-size: .92rem;
+  font-weight: 600;
+  color: #1A1A1A;
+  line-height: 1.3;
+}
+.lux-rate svg {
+  width: 16px;
+  height: 16px;
+  fill: #F4B400;
+  flex-shrink: 0;
+}
+
+.lux-price-row {
+  margin-top: auto;
+  padding-top: .45rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.lux-prices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .48rem;
+  min-width: 0;
+}
+
+.lux-price {
+  font-family: var(--f-body);
+  font-size: 1.24rem;
+  font-weight: 700;
+  color: #141414;
+  letter-spacing: -.01em;
+}
+
+.lux-mrp {
+  font-family: var(--f-body);
+  font-size: .9rem;
+  font-weight: 400;
+  color: #9A9AA0;
+}
+
+.lux-off {
+  display: inline-flex;
+  align-items: center;
+  padding: .2rem .58rem;
+  border-radius: 99px;
+  background: #279B5B;
+  color: #FFFFFF;
+  font-family: var(--f-body);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+.lux-bag {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(197, 155, 87, .34);
+  background: #FAF7F2;
+  color: #1A1A1A;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background .22s, color .22s, border-color .22s, transform .22s;
+}
+.lux-bag svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.lux-bag:hover:not(:disabled) {
+  background: #1A1A1A;
+  border-color: #1A1A1A;
+  color: #FFFFFF;
+  transform: scale(1.06);
+}
+.lux-bag:disabled { opacity: .38; cursor: not-allowed; }
+
+/* Tablet: 2 cards per row */
+@media (max-width: 980px) {
+  .grid-p {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+  .carousel .rail {
+    grid-auto-columns: calc((100% - 1.1rem) / 2);
+    gap: 1.1rem;
+  }
+  .stories-band .carousel .rail {
+    grid-auto-columns: 68%;
+  }
+}
+
+/* Mobile: 2 compact cards per row */
+@media (max-width: 560px) {
+  .grid-p {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .7rem;
+  }
+  .carousel .rail {
+    grid-auto-columns: 74%;
+    gap: .85rem;
+  }
+  .stories-band .carousel .rail {
+    grid-auto-columns: 82%;
+  }
+  .pcard.lux-card {
+    border-radius: 18px;
+    padding: .5rem .5rem .75rem;
+  }
+  .lux-heart {
+    top: .45rem;
+    right: .45rem;
+    width: 28px;
+    height: 28px;
+  }
+  .lux-heart svg { width: 18px; height: 18px; }
+  .lux-body { padding: .45rem .2rem 0; gap: .22rem; }
+  .lux-brand { font-size: .6rem; letter-spacing: .12em; }
+  .lux-title { font-size: .84rem; }
+  .lux-rate { font-size: .76rem; gap: .18rem; }
+  .lux-rate svg { width: 13px; height: 13px; }
+  .lux-price-row { padding-top: .32rem; gap: .3rem; }
+  .lux-prices { gap: .3rem; }
+  .lux-price { font-size: .96rem; }
+  .lux-mrp { font-size: .74rem; }
+  .lux-off { font-size: .62rem; padding: .14rem .42rem; }
+  .lux-bag { width: 28px; height: 28px; }
+  .lux-bag svg { width: 14px; height: 14px; }
+}
+
+/* Very narrow mobile: 1 card per row */
+@media (max-width: 340px) {
+  .grid-p {
+    grid-template-columns: 1fr;
+  }
+}
 .ot-step.done .ot-ic { color: var(--navy); }
 .ot-text { padding-top: 2px; padding-bottom: 1.05rem; }
 .ot-step:last-child .ot-text { padding-bottom: 0; }
