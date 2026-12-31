@@ -135,7 +135,7 @@ function AuthForm({ mode }) {
     <div className="auth-wrap" style={{ position: 'relative', overflow: 'hidden' }}>
       <Petals n={8} />
       <motion.div className="panel auth-card" style={{ position: 'relative', zIndex: 2 }} initial={{ opacity: 0, y: 40, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', damping: 20 }}>
-        <div className="brand-word" style={{ fontSize: '2.75rem', marginBottom: '.4rem' }}>Glamarc</div>
+        <div className="brand-word" onClick={() => sound.logo()} style={{ fontSize: '2.75rem', marginBottom: '.4rem', cursor: 'pointer' }}>Glamarc</div>
         <h1 style={{ fontSize: '1.8rem' }}>{isReg ? 'Join the Glam Club' : 'Welcome back'}</h1>
 
         <form onSubmit={submit} noValidate>
@@ -267,7 +267,7 @@ function AuthForm({ mode }) {
         {!isReg && method === 'otp' && otpSent && (
           <Modal onClose={resetOtpStep}>
             <div style={{ textAlign: 'center', maxWidth: 400, margin: '0 auto' }}>
-              <div className="brand-word" style={{ fontSize: '2.35rem', marginBottom: '.3rem' }}>Glamarc</div>
+              <div className="brand-word" onClick={() => sound.logo()} style={{ fontSize: '2.35rem', marginBottom: '.3rem', cursor: 'pointer' }}>Glamarc</div>
               <h2 style={{ marginBottom: '.35rem' }}>Verify OTP</h2>
               <p style={{ fontSize: '.88rem', color: 'var(--ink-soft)', marginBottom: '1rem' }}>
                 {otpInfo.devMode ? 'Dev mode: check the server terminal for the OTP sent to ' : 'Enter the 6-digit code sent to '}

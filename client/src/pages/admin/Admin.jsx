@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api, CATEGORIES, errMsg, img, inr } from '../../lib/api';
+import { sound } from '../../lib/sound';
 import { useAuth, useToast } from '../../context/Store';
 import { Modal, useTitle } from '../../components/Common';
 import {
@@ -62,7 +63,7 @@ export default function Admin() {
           </svg>
         </button>
         <span className="admin-topbar-title">{currentTitle}</span>
-        <Link to="/" className="admin-topbar-logo" aria-label="Glamarc Home">
+        <Link to="/" className="admin-topbar-logo" aria-label="Glamarc Home" onClick={() => sound.logo()}>
           <span className="brand-word">Glamarc</span>
         </Link>
       </header>
@@ -71,7 +72,7 @@ export default function Admin() {
 
       <aside id="admin-drawer" className={`admin-side ${menuOpen ? 'open' : ''}`} aria-label="Admin sidebar">
         <div className="admin-side-head">
-          <Link to="/" onClick={() => setMenuOpen(false)}>
+          <Link to="/" onClick={() => { sound.logo(); setMenuOpen(false); }}>
             <span className="brand-word">Glamarc</span>
           </Link>
           <button
