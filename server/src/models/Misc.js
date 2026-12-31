@@ -122,3 +122,27 @@ const emailOtpSchema = new mongoose.Schema(
   { timestamps: true }
 );
 export const EmailOtp = mongoose.model('EmailOtp', emailOtpSchema);
+
+const glamStorySchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
+    city: { type: String, required: true, trim: true, minlength: 2, maxlength: 60 },
+    quote: { type: String, required: true, trim: true, minlength: 4, maxlength: 260 },
+    photo: { type: String, required: true, trim: true, maxlength: 500 },
+    rating: { type: Number, min: 1, max: 5, default: 5 },
+    isActive: { type: Boolean, default: true, index: true },
+  },
+  { timestamps: true }
+);
+export const GlamStory = mongoose.model('GlamStory', glamStorySchema);
+
+const instaPostSchema = new mongoose.Schema(
+  {
+    link: { type: String, required: true, trim: true, maxlength: 500 },
+    image: { type: String, required: true, trim: true, maxlength: 500 },
+    caption: { type: String, trim: true, maxlength: 120, default: 'Glamarc on Instagram' },
+    isActive: { type: Boolean, default: true, index: true },
+  },
+  { timestamps: true }
+);
+export const InstaPost = mongoose.model('InstaPost', instaPostSchema);

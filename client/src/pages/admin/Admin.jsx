@@ -22,6 +22,7 @@ const ADMIN_NAV = [
   ['orders', 'Orders'],
   ['users', 'Customers'],
   ['messages', 'Messages'],
+  ['showcase', 'Stories & Insta'],
   ['subscribers', 'Glam Club'],
 ];
 
@@ -111,6 +112,7 @@ export default function Admin() {
           <Route path="orders" element={<Orders />} />
           <Route path="users" element={<Users />} />
           <Route path="messages" element={<Messages />} />
+          <Route path="showcase" element={<ShowcaseSection />} />
           <Route path="subscribers" element={<Subscribers />} />
         </Routes>
       </main>
@@ -347,5 +349,187 @@ function Subscribers() {
       <h1 className="page-title">Glam Club subscribers</h1>
       <div className="tbl-wrap"><table><thead><tr><th>Email</th><th>Joined</th></tr></thead><tbody>{(d?.subscribers || []).map((s) => <tr key={s._id}><td className="c-head"><b>{s.email}</b></td><td data-label="Joined">{new Date(s.createdAt).toLocaleDateString('en-IN')}</td></tr>)}</tbody></table></div>
     </>
+  );
+}
+
+const emptyStory = { name: '', city: '', quote: '', photo: '', rating: 5, isActive: true };
+const IG_DEFAULT = 'https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==';
+const emptyInsta = { link: IG_DEFAULT, image: '', caption: '', isActive: true };
+
+function ShowcaseSection() {
+  const [storiesData, loadStories] = useLoad('/admin/stories');
+  const [instaData, loadInsta] = useLoad('/admin/insta');
+  const [storyEdit, setStoryEdit] = useState(null);
+  const [instaEdit, setInstaEdit] = useState(null);
+  const toast = useToast();
+
+  const stories = storiesData?.stories || [];
+  const posts = instaData?.posts || [];
+
+  const delStory = async (s) => {
+    if (!confirm(`Delete story from "${s.name}"?`)) return;
+    try { await api.delete(`/admin/stories/${s._id}`); toast.ok('Story deleted'); loadStories(); } catch (e) { toast.err(errMsg(e)); }
+  };
+
+  const delInsta = async (p) => {
+    if (!confirm('Remove this Instagram post?')) return;
+    try { await api.delete(`/admin/insta/${p._id}`); toast.ok('Removed'); loadInsta(); } catch (e) { toast.err(errMsg(e)); }
+  };
+
+  return (
+    <>
+      <div className="admin-head-row">
+        <h1 className="page-title" style={{ margin: 0 }}>Glam Stories</h1>
+        <button className="btn" onClick={() => setStoryEdit({ ...emptyStory })}>+ Add Story</button>
+      </div>
+      {stories.length === 0 && (
+        <p style={{ color: 'var(--ink-soft)', marginBottom: '1rem', fontSize: '.9rem' }}>
+          Homepage shows built-in sample stories until you add at least 1 active story here.
+        </p>
+      )}
+      <div className="tbl-wrap" style={{ marginBottom: '2.2rem' }}>
+        <table>
+          <thead><tr><th /><th>Customer</th><th>Quote</th><th>Rating</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {stories.map((s) => (
+              <tr key={s._id} className="has-media">
+                <td className="c-img"><img src={img(s.photo)} alt={s.name} /></td>
+                <td className="c-name"><b>{s.name}</b><br /><small style={{ color: 'var(--ink-soft)' }}>{s.city}</small></td>
+                <td className="c-full" data-label="Quote" style={{ maxWidth: 320 }}>{s.quote}</td>
+                <td data-label="Rating">{'★'.repeat(s.rating || 5)}</td>
+                <td data-label="Status"><span className={`status ${s.isActive ? 'paid' : 'cancelled'}`}>{s.isActive ? 'visible' : 'hidden'}</span></td>
+                <td className="c-act">
+                  <button className="rm" onClick={() => setStoryEdit({ ...s })}>Edit</button>
+                  <span className="act-sep"> · </span>
+                  <button className="rm" onClick={() => delStory(s)}>Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="admin-head-row">
+        <h2 className="page-title" style={{ margin: 0, fontSize: '1.65rem' }}>Follow Us on Instagram</h2>
+        <button className="btn" onClick={() => setInstaEdit({ ...emptyInsta })}>+ Add Insta Post</button>
+      </div>
+      {posts.length === 0 && (
+        <p style={{ color: 'var(--ink-soft)', marginBottom: '1rem', fontSize: '.9rem' }}>
+          Homepage shows default gallery tiles until you add at least 1 active Instagram post here.
+        </p>
+      )}
+      <div className="tbl-wrap">
+        <table>
+          <thead><tr><th /><th>Caption</th><th>Link</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {posts.map((p) => (
+              <tr key={p._id} className="has-media">
+                <td className="c-img"><img src={img(p.image)} alt={p.caption || 'Instagram'} /></td>
+                <td className="c-name"><b>{p.caption || 'Glamarc on Instagram'}</b></td>
+                <td data-label="Link"><a href={p.link} target="_blank" rel="noreferrer noopener" style={{ color: 'var(--navy)', textDecoration: 'underline', wordBreak: 'break-all' }}>{p.link}</a></td>
+                <td data-label="Status"><span className={`status ${p.isActive ? 'paid' : 'cancelled'}`}>{p.isActive ? 'visible' : 'hidden'}</span></td>
+                <td className="c-act">
+                  <button className="rm" onClick={() => setInstaEdit({ ...p })}>Edit</button>
+                  <span className="act-sep"> · </span>
+                  <button className="rm" onClick={() => delInsta(p)}>Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <AnimatePresence>
+        {storyEdit && <StoryForm item={storyEdit} onClose={() => setStoryEdit(null)} onSaved={() => { setStoryEdit(null); loadStories(); }} />}
+        {instaEdit && <InstaForm item={instaEdit} onClose={() => setInstaEdit(null)} onSaved={() => { setInstaEdit(null); loadInsta(); }} />}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function uploadSingleImage(file, toast, setBusy, onUrl) {
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('images', file);
+  setBusy(true);
+  api.post('/admin/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+    .then((r) => { if (r.data.urls?.[0]) onUrl(r.data.urls[0]); toast.ok('Image uploaded'); })
+    .catch((er) => toast.err(errMsg(er)))
+    .finally(() => setBusy(false));
+}
+
+function StoryForm({ item, onClose, onSaved }) {
+  const [f, setF] = useState(item);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const on = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true);
+    const body = { name: f.name, city: f.city, quote: f.quote, photo: f.photo, rating: Number(f.rating || 5), isActive: Boolean(f.isActive) };
+    try { f._id ? await api.put(`/admin/stories/${f._id}`, body) : await api.post('/admin/stories', body); toast.ok('Story saved ✦'); onSaved(); }
+    catch (er) { toast.err(errMsg(er)); setBusy(false); }
+  };
+  return (
+    <Modal onClose={onClose}>
+      <h2 style={{ marginBottom: '1rem' }}>{f._id ? 'Edit' : 'Add'} Glam Story</h2>
+      <form onSubmit={save}>
+        <div className="row2">
+          <div className="field"><label htmlFor="st-n">Customer Name</label><input id="st-n" required value={f.name} onChange={on('name')} placeholder="Ananya S." /></div>
+          <div className="field"><label htmlFor="st-c">City</label><input id="st-c" required value={f.city} onChange={on('city')} placeholder="Mumbai" /></div>
+        </div>
+        <div className="field"><label htmlFor="st-q">Quote / Review</label><textarea id="st-q" rows={3} required value={f.quote} onChange={on('quote')} placeholder="What they loved about Glamarc…" /></div>
+        <div className="row2">
+          <div className="field"><label htmlFor="st-r">Rating</label><select id="st-r" value={f.rating} onChange={on('rating')}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}</select></div>
+          <div className="field"><label htmlFor="st-u">Image URL (paste link)</label><input id="st-u" required value={f.photo} onChange={on('photo')} placeholder="https://..." /></div>
+        </div>
+        <div className="field">
+          <label htmlFor="st-f">Or upload image (JPG/PNG/WEBP)</label>
+          <input id="st-f" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => uploadSingleImage(e.target.files?.[0], toast, setBusy, (u) => setF((s) => ({ ...s, photo: u })))} />
+          {f.photo && <img src={img(f.photo)} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, marginTop: '.4rem', border: '1px solid var(--line)' }} />}
+        </div>
+        <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginBottom: '1rem' }}>
+          <input type="checkbox" checked={f.isActive} onChange={on('isActive')} /> Visible on homepage
+        </label>
+        <div style={{ display: 'flex', gap: '.6rem', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save Story'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function InstaForm({ item, onClose, onSaved }) {
+  const [f, setF] = useState(item);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const on = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true);
+    const body = { link: f.link, image: f.image, caption: f.caption || 'Glamarc on Instagram', isActive: Boolean(f.isActive) };
+    try { f._id ? await api.put(`/admin/insta/${f._id}`, body) : await api.post('/admin/insta', body); toast.ok('Insta post saved ✦'); onSaved(); }
+    catch (er) { toast.err(errMsg(er)); setBusy(false); }
+  };
+  return (
+    <Modal onClose={onClose}>
+      <h2 style={{ marginBottom: '1rem' }}>{f._id ? 'Edit' : 'Add'} Instagram Post</h2>
+      <form onSubmit={save}>
+        <div className="field"><label htmlFor="ig-l">Instagram Link (post or profile URL)</label><input id="ig-l" type="url" required value={f.link} onChange={on('link')} placeholder="https://www.instagram.com/p/..." /></div>
+        <div className="field"><label htmlFor="ig-i">Image URL (paste link)</label><input id="ig-i" required value={f.image} onChange={on('image')} placeholder="https://..." /></div>
+        <div className="field">
+          <label htmlFor="ig-f">Or upload image (JPG/PNG/WEBP)</label>
+          <input id="ig-f" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => uploadSingleImage(e.target.files?.[0], toast, setBusy, (u) => setF((s) => ({ ...s, image: u })))} />
+          {f.image && <img src={img(f.image)} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, marginTop: '.4rem', border: '1px solid var(--line)' }} />}
+        </div>
+        <div className="field"><label htmlFor="ig-c">Caption / Alt text</label><input id="ig-c" value={f.caption} onChange={on('caption')} placeholder="Glamarc diamond earrings" /></div>
+        <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginBottom: '1rem' }}>
+          <input type="checkbox" checked={f.isActive} onChange={on('isActive')} /> Visible on homepage
+        </label>
+        <div style={{ display: 'flex', gap: '.6rem', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save Post'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

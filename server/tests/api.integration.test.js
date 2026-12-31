@@ -254,6 +254,30 @@ test('2. Admin RBAC, upload magic-byte verification, products, coupons & contact
   const xml = await sm.text();
   assert.ok(xml.includes(`/product/${slug}`));
 
+  // Admin Glam Stories + Instagram Showcase CRUD & unsafe URL rejection
+  assert.equal(
+    (await apiCall('/api/admin/insta', { method: 'POST', jar: adminJar, body: { link: 'javascript:alert(1)', image: '/products/rings.webp' } })).status,
+    400
+  );
+  const stRes = await apiCall('/api/admin/stories', {
+    method: 'POST',
+    jar: adminJar,
+    body: { name: 'Kavya R.', city: 'Surat', quote: 'Loved the glossy pendant packaging!', photo: upOk.data.urls[0], rating: 5 },
+  });
+  assert.equal(stRes.status, 201);
+  const igRes = await apiCall('/api/admin/insta', {
+    method: 'POST',
+    jar: adminJar,
+    body: { link: 'https://www.instagram.com/p/test123/', image: upOk.data.urls[0], caption: 'Festive drop' },
+  });
+  assert.equal(igRes.status, 201);
+  const pubShow = await apiCall('/api/showcase');
+  assert.equal(pubShow.status, 200);
+  assert.equal(pubShow.data.stories.length, 1);
+  assert.equal(pubShow.data.instaPosts.length, 1);
+  assert.equal((await apiCall(`/api/admin/stories/${stRes.data.story._id}`, { method: 'DELETE', jar: adminJar })).status, 200);
+  assert.equal((await apiCall(`/api/admin/insta/${igRes.data.post._id}`, { method: 'DELETE', jar: adminJar })).status, 200);
+
   // Public contact form strips tags & shows up in Admin messages
   const contactRes = await apiCall('/api/contact', {
     method: 'POST',

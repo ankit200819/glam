@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, CATEGORIES } from '../lib/api';
+import { api, CATEGORIES, img } from '../lib/api';
 import { sound } from '../lib/sound';
 import { Icon, Petals, Reveal, SectionTitle, Spark, useTitle } from '../components/Common';
 import ProductCard, { Rail, Skeletons } from '../components/ProductCard';
@@ -81,13 +81,23 @@ export default function Home() {
   const [best, setBest] = useState(null);
   const [fresh, setFresh] = useState(null);
   const [hampers, setHampers] = useState(null);
+  const [stories, setStories] = useState([]);
+  const [instaPosts, setInstaPosts] = useState([]);
 
   useEffect(() => {
     const list = (r) => (Array.isArray(r?.data?.items) ? r.data.items : []);
     api.get('/products', { params: { bestseller: 'true', limit: 8, sort: 'popular' } }).then((r) => setBest(list(r))).catch(() => setBest([]));
     api.get('/products', { params: { limit: 12, sort: 'new' } }).then((r) => setFresh(list(r).filter((p) => p.category !== 'Gifts'))).catch(() => setFresh([]));
     api.get('/products', { params: { category: 'Gifts', limit: 8, sort: 'new' } }).then((r) => setHampers(list(r))).catch(() => setHampers([]));
+    api.get('/showcase').then((r) => {
+      if (Array.isArray(r.data?.stories)) setStories(r.data.stories);
+      if (Array.isArray(r.data?.instaPosts)) setInstaPosts(r.data.instaPosts);
+    }).catch(() => {});
   }, []);
+
+  const storyList = stories.length ? stories : REVIEWS.map(([name, city, quote, photo]) => ({ name, city, quote, photo, rating: 5 }));
+  const igDefault = 'https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==';
+  const instaList = instaPosts.length ? instaPosts : INSTA.map(([image, caption]) => ({ image, caption, link: igDefault }));
 
   return (
     <>
@@ -176,15 +186,15 @@ export default function Home() {
             <p>Real words from real glam girls</p>
           </div>
           <Rail autoMs={3200}>
-            {REVIEWS.map(([n, c, t, photo]) => (
-              <article key={n} className="story-card">
-                <div className="story-img"><img src={photo} alt={`${n} from ${c}`} loading="lazy" /></div>
+            {storyList.map((s, idx) => (
+              <article key={s._id || idx} className="story-card">
+                <div className="story-img"><img src={img(s.photo)} alt={`${s.name} from ${s.city}`} loading="lazy" /></div>
                 <div className="story-body">
                   <div className="story-top">
-                    <b>{n} <span>· {c}</span></b>
-                    <span className="story-stars" aria-label="5 out of 5 stars">★★★★★</span>
+                    <b>{s.name} <span>· {s.city}</span></b>
+                    <span className="story-stars" aria-label={`${s.rating || 5} out of 5 stars`}>{'★'.repeat(s.rating || 5)}</span>
                   </div>
-                  <p>“{t}”</p>
+                  <p>“{s.quote}”</p>
                 </div>
               </article>
             ))}
@@ -210,9 +220,9 @@ export default function Home() {
           </a>
           <div className="insta-marquee">
             <div className="insta-track">
-              {[...INSTA, ...INSTA].map(([src, alt], idx) => (
-                <a key={idx} href="https://www.instagram.com/glamarc.in?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==" target="_blank" rel="noreferrer noopener" className="insta-tile" aria-label={alt}>
-                  <img src={src} alt={alt} loading="lazy" />
+              {[...instaList, ...instaList].map((post, idx) => (
+                <a key={`${post._id || idx}-${idx}`} href={post.link || igDefault} target="_blank" rel="noreferrer noopener" className="insta-tile" aria-label={post.caption || 'Glamarc on Instagram'}>
+                  <img src={img(post.image)} alt={post.caption || 'Glamarc on Instagram'} loading="lazy" />
                   <span className="insta-ov" aria-hidden="true">
                     <span className="insta-badge"><Icon n="ig" /> @glamarc.in</span>
                   </span>

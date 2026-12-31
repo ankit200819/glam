@@ -102,7 +102,8 @@ r.put('/orders/:id/cancel', protect, validate(oidParam(), 'params'), ord.cancelO
 r.post('/payments/verify', protect, orderLimiter, validate(ord.schemas.verify), ord.verifyPayment);
 r.post('/payments/mock-pay', protect, orderLimiter, validate(ord.schemas.mockPay), ord.mockPay);
 
-// ---------- CONTACT & NEWSLETTER ----------
+// ---------- CONTACT, NEWSLETTER & SHOWCASE ----------
+r.get('/showcase', adm.getShowcase);
 r.post('/newsletter', contactLimiter, validate(adm.subscribeSchema), adm.subscribe);
 r.post('/contact', contactLimiter, validate(adm.contactSchema), adm.submitContact);
 
@@ -135,6 +136,14 @@ a.get('/audit-logs', inf.listAuditLogs);
 a.get('/subscribers', adm.listSubscribers);
 a.get('/messages', adm.listMessages);
 a.put('/messages/:id', validate(oidParam(), 'params'), validate(adm.messageStatusSchema), adm.updateMessageStatus);
+a.get('/stories', adm.listStories);
+a.post('/stories', validate(adm.storySchema), adm.createStory);
+a.put('/stories/:id', validate(oidParam(), 'params'), validate(adm.storySchema.partial()), adm.updateStory);
+a.delete('/stories/:id', validate(oidParam(), 'params'), adm.deleteStory);
+a.get('/insta', adm.listInstaPosts);
+a.post('/insta', validate(adm.instaSchema), adm.createInstaPost);
+a.put('/insta/:id', validate(oidParam(), 'params'), validate(adm.instaSchema.partial()), adm.updateInstaPost);
+a.delete('/insta/:id', validate(oidParam(), 'params'), adm.deleteInstaPost);
 r.use('/admin', a);
 
 export default r;

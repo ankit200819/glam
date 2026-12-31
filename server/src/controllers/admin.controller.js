@@ -2,7 +2,7 @@ import { z } from 'zod';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { Newsletter, ContactMessage, CONTACT_STATUS } from '../models/Misc.js';
+import { Newsletter, ContactMessage, CONTACT_STATUS, GlamStory, InstaPost } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
 import { uploadOriginalToCloudinary } from '../utils/cloudinary.js';
 import { cloudinaryConfigured } from '../config/env.js';
@@ -28,6 +28,36 @@ export const contactSchema = z.object({
 });
 
 export const messageStatusSchema = z.object({ status: z.enum(CONTACT_STATUS) });
+
+const safeImgUrl = z
+  .string()
+  .trim()
+  .min(1, 'Image URL is required')
+  .max(500)
+  .refine((v) => /^https?:\/\//i.test(v) || v.startsWith('/'), 'Image must be an http(s) URL or /path');
+
+const safeWebUrl = z
+  .string()
+  .trim()
+  .min(1, 'Link URL is required')
+  .max(500)
+  .refine((v) => /^https?:\/\//i.test(v), 'Link must start with http:// or https://');
+
+export const storySchema = z.object({
+  name: z.string().trim().min(2).max(80).transform(stripTags),
+  city: z.string().trim().min(2).max(60).transform(stripTags),
+  quote: z.string().trim().min(4).max(260).transform(stripTags),
+  photo: safeImgUrl,
+  rating: z.coerce.number().int().min(1).max(5).default(5),
+  isActive: z.boolean().default(true),
+});
+
+export const instaSchema = z.object({
+  link: safeWebUrl,
+  image: safeImgUrl,
+  caption: z.string().trim().max(120).transform(stripTags).optional().default('Glamarc on Instagram'),
+  isActive: z.boolean().default(true),
+});
 
 export const stats = asyncHandler(async (_req, res) => {
   const since = new Date();
@@ -140,4 +170,47 @@ export const uploadImages = asyncHandler(async (req, res) => {
     storage: cloudinaryConfigured() ? 'cloudinary' : 'local',
     urls,
   });
+});
+
+// ---- Glam Stories & Instagram showcase ----
+export const getShowcase = asyncHandler(async (_req, res) => {
+  const [stories, instaPosts] = await Promise.all([
+    GlamStory.find({ isActive: true }).sort({ createdAt: -1 }).limit(30),
+    InstaPost.find({ isActive: true }).sort({ createdAt: -1 }).limit(30),
+  ]);
+  res.json({ success: true, stories, instaPosts });
+});
+
+export const listStories = asyncHandler(async (_req, res) =>
+  res.json({ success: true, stories: await GlamStory.find().sort({ createdAt: -1 }).limit(100) })
+);
+export const createStory = asyncHandler(async (req, res) =>
+  res.status(201).json({ success: true, story: await GlamStory.create(req.body) })
+);
+export const updateStory = asyncHandler(async (req, res) => {
+  const story = await GlamStory.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
+  if (!story) throw new ApiError(404, 'Story not found');
+  res.json({ success: true, story });
+});
+export const deleteStory = asyncHandler(async (req, res) => {
+  const story = await GlamStory.findByIdAndDelete(req.params.id);
+  if (!story) throw new ApiError(404, 'Story not found');
+  res.json({ success: true });
+});
+
+export const listInstaPosts = asyncHandler(async (_req, res) =>
+  res.json({ success: true, posts: await InstaPost.find().sort({ createdAt: -1 }).limit(100) })
+);
+export const createInstaPost = asyncHandler(async (req, res) =>
+  res.status(201).json({ success: true, post: await InstaPost.create(req.body) })
+);
+export const updateInstaPost = asyncHandler(async (req, res) => {
+  const post = await InstaPost.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
+  if (!post) throw new ApiError(404, 'Instagram post not found');
+  res.json({ success: true, post });
+});
+export const deleteInstaPost = asyncHandler(async (req, res) => {
+  const post = await InstaPost.findByIdAndDelete(req.params.id);
+  if (!post) throw new ApiError(404, 'Instagram post not found');
+  res.json({ success: true });
 });
