@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, CATEGORIES } from '../lib/api';
+import { api, CATEGORIES, categoryLabel } from '../lib/api';
 import { sound } from '../lib/sound';
 import { Icon, useTitle } from '../components/Common';
 import ProductCard, { Skeletons } from '../components/ProductCard';
@@ -13,7 +13,7 @@ export default function Shop() {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const q = sp.get('q') || '', category = sp.get('category') || '', sort = sp.get('sort') || 'new', page = Number(sp.get('page') || 1);
-  useTitle(q ? `Search: ${q}` : category || 'Shop All Jewellery');
+  useTitle(q ? `Search: ${q}` : category ? categoryLabel(category) : 'Shop All Jewellery');
   const [min, setMin] = useState(sp.get('minPrice') || '');
   const [max, setMax] = useState(sp.get('maxPrice') || '');
 
@@ -37,7 +37,7 @@ export default function Shop() {
     <div className="lux-paper-sec">
       <div className="page container">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.8rem', marginBottom: '1rem' }}>
-        <h1 className="page-title" style={{ marginBottom: 0 }}>{q ? <>Results for “{q}”</> : category || 'All Jewellery'}</h1>
+        <h1 className="page-title" style={{ marginBottom: 0 }}>{q ? <>Results for “{q}”</> : category ? categoryLabel(category) : 'All Jewellery'}</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.7rem' }}>
           {data && <span style={{ color: 'var(--ink-soft)', fontSize: '.9rem' }}>{data.total} product{data.total === 1 ? '' : 's'}</span>}
           <button className="btn btn-ghost btn-sm" onClick={() => { sound.pop(); setOpen(true); }}>
@@ -48,7 +48,7 @@ export default function Shop() {
 
       <section>
         {data === null ? <Skeletons n={6} /> : data.items.length === 0 ? (
-          <div className="panel empty"><img src="/images/favicon.png" alt="" /><p>No sparkle found. Try another search or filter.</p></div>
+          <div className="panel empty"><img src="/images/favicon.png" alt="" /><p>This piece is out of stock. <Link to="/shop" style={{ color: 'var(--navy)', fontWeight: 600, textDecoration: 'underline' }}>Explore more glam →</Link></p></div>
         ) : (
           <>
             <div className="grid-p">{data.items.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</div>
@@ -72,7 +72,7 @@ export default function Shop() {
                 <h4 style={{ marginBottom: '.7rem' }}>Categories</h4>
                 <div className="chip-row" style={{ marginTop: 0 }}>
                   <button className={`chip ${!category ? 'on' : ''}`} onClick={() => { set('category', ''); setOpen(false); }}>All</button>
-                  {CATEGORIES.map((c) => <button key={c} className={`chip ${category === c ? 'on' : ''}`} onClick={() => { set('category', c); setOpen(false); }}>{c}</button>)}
+                  {CATEGORIES.map((c) => <button key={c} className={`chip ${category === c ? 'on' : ''}`} onClick={() => { set('category', c); setOpen(false); }}>{categoryLabel(c)}</button>)}
                 </div>
                 <h4 style={{ margin: '1.3rem 0 .6rem' }}>Price (₹)</h4>
                 <form onSubmit={applyPrice} className="row2">

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { slugify, randomSuffix } from '../utils/helpers.js';
 
-export const CATEGORIES = ['Rings', 'Earrings', 'Necklaces', 'Bracelets', 'Sunglasses', 'Gifts'];
+export const CATEGORIES = ['Rings', 'Earrings', 'Necklaces', 'Bracelets', 'Watches', 'Sunglasses', 'Gifts'];
 export const BADGES = ['', 'Hot', 'New', 'Trending', 'Limited'];
 
 const productSchema = new mongoose.Schema(

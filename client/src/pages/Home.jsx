@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, CATEGORIES, img } from '../lib/api';
+import { api, CATEGORIES, categoryLabel, img } from '../lib/api';
 import { sound } from '../lib/sound';
 import { Icon, Petals, Reveal, SectionTitle, Spark, useTitle } from '../components/Common';
 import ProductCard, { Rail, Skeletons } from '../components/ProductCard';
@@ -80,6 +80,7 @@ export default function Home() {
   useTitle('');
   const [best, setBest] = useState(null);
   const [fresh, setFresh] = useState(null);
+  const [pendants, setPendants] = useState(null);
   const [hampers, setHampers] = useState(null);
   const [stories, setStories] = useState([]);
   const [instaPosts, setInstaPosts] = useState([]);
@@ -88,6 +89,7 @@ export default function Home() {
     const list = (r) => (Array.isArray(r?.data?.items) ? r.data.items : []);
     api.get('/products', { params: { bestseller: 'true', limit: 8, sort: 'popular' } }).then((r) => setBest(list(r))).catch(() => setBest([]));
     api.get('/products', { params: { limit: 12, sort: 'new' } }).then((r) => setFresh(list(r).filter((p) => p.category !== 'Gifts'))).catch(() => setFresh([]));
+    api.get('/products', { params: { category: 'Necklaces', limit: 6, sort: 'popular' } }).then((r) => setPendants(list(r))).catch(() => setPendants([]));
     api.get('/products', { params: { category: 'Gifts', limit: 8, sort: 'new' } }).then((r) => setHampers(list(r))).catch(() => setHampers([]));
     api.get('/showcase').then((r) => {
       if (Array.isArray(r.data?.stories)) setStories(r.data.stories);
@@ -107,7 +109,7 @@ export default function Home() {
         <nav className="cats" aria-label="Categories">
           {CATEGORIES.map((c, i) => (
             <motion.div key={c} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.07, duration: 0.6 }}>
-              <Link to={`/shop?category=${c}`} className="cat" onMouseEnter={sound.tink} onClick={() => sound.pop()}><img src={`/images/cat-${c.toLowerCase()}.webp`} alt="" loading="lazy" /><span>{c}</span></Link>
+              <Link to={`/shop?category=${c}`} className="cat" onMouseEnter={sound.tink} onClick={() => sound.pop()}><img src={`/images/cat-${c.toLowerCase()}.webp`} alt="" loading="lazy" /><span>{categoryLabel(c)}</span></Link>
             </motion.div>
           ))}
         </nav>
@@ -137,7 +139,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0, paddingBottom: 0 }}>
+      <section className="section lux-paper-sec" style={{ paddingTop: 0, paddingBottom: '1.6rem' }}>
         <div className="container">
           <Reveal className="hamper-hero">
             <img className="hamper-bg" src="/images/pendant-banner.webp" alt="Hand displaying Glamarc glossy pendants on pink silk" loading="lazy" />
@@ -151,6 +153,14 @@ export default function Home() {
               </Link>
             </div>
           </Reveal>
+          {pendants === null ? <Skeletons n={3} /> : pendants.length ? (
+            <div className="grid-p">{pendants.map((p, i) => <ProductCard key={p._id} p={p} index={i} />)}</div>
+          ) : null}
+          {pendants && pendants.length > 0 && (
+            <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+              <Link to="/shop?category=Necklaces" className="btn btn-ghost">Explore All Pendants</Link>
+            </div>
+          )}
         </div>
       </section>
 

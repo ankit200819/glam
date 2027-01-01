@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth, useCart, useConfig } from '../context/Store';
-import { CATEGORIES, img, inr } from '../lib/api';
+import { CATEGORIES, categoryLabel, img, inr } from '../lib/api';
 import { sound } from '../lib/sound';
 import { Icon, ScrollBar } from './Common';
 
@@ -22,7 +22,7 @@ export function Announce() {
 
 const MENUS = [
   { label: 'Home', to: '/' },
-  { label: 'Shop', to: '/shop', items: [['All Jewellery', '/shop'], ...CATEGORIES.map((c) => [c, `/shop?category=${c}`])] },
+  { label: 'Shop', to: '/shop', items: [['All Jewellery', '/shop'], ...CATEGORIES.map((c) => [categoryLabel(c), `/shop?category=${c}`])] },
   { label: 'Product', to: '/shop?sort=popular', items: [['Best Sellers', '/shop?sort=popular'], ['New Arrivals', '/shop?sort=new'], ['Top Deals', '/shop?sort=discount'], ['Gift Boxes', '/shop?category=Gifts']] },
   { label: 'Blog', to: '/blog', items: [['Glam Guide', '/blog'], ['Style Tips', '/blog'], ['Jewellery Care', '/blog']] },
   { label: 'Page', to: '/page/about', items: [['About Us', '/page/about'], ['Contact Us', '/page/contact'], ['FAQs', '/page/faqs'], ['Shipping Policy', '/page/shipping-policy'], ['Return Policy', '/page/return-policy']] },
@@ -126,7 +126,7 @@ export function Header({ showLogo }) {
                   >
                     {CATEGORIES.map((c) => (
                       <Link key={c} to={`/shop?category=${c}`} onClick={() => sound.pop()}>
-                        {c}
+                        {categoryLabel(c)}
                       </Link>
                     ))}
                   </motion.div>

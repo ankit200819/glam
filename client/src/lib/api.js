@@ -59,7 +59,8 @@ export const img = (u) => (!u ? '/images/logo.png' : u.startsWith('/uploads') ? 
 export const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 export const short = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.0', '') + 'k' : String(n));
 export const pct = (mrp, price) => (mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0);
-export const CATEGORIES = ['Rings', 'Earrings', 'Necklaces', 'Bracelets', 'Sunglasses', 'Gifts'];
+export const CATEGORIES = ['Rings', 'Earrings', 'Necklaces', 'Bracelets', 'Watches', 'Gifts'];
+export const categoryLabel = (c) => (c === 'Gifts' ? 'Hampers' : c);
 
 export function loadRazorpay() {
   return new Promise((resolve, reject) => {
