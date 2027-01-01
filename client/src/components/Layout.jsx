@@ -68,7 +68,7 @@ export function Header({ showLogo }) {
   const [searchCfg, setSearchCfg] = useState({
     popularSearches: ['Pearl', 'Crystal', 'Rose gold', 'Silver', 'Gift'],
     trendingNow: [
-      { label: 'Necklaces', image: '/images/cat-necklaces.webp', link: '/shop?category=Necklaces' },
+      { label: 'Pendants', image: '/images/cat-necklaces.webp', link: '/shop?category=Necklaces' },
       { label: 'Rings', image: '/images/cat-rings.webp', link: '/shop?category=Rings' },
       { label: 'Hampers', image: '/images/cat-gifts.webp', link: '/shop?category=Gifts' },
     ],
