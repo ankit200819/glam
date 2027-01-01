@@ -146,3 +146,20 @@ const instaPostSchema = new mongoose.Schema(
   { timestamps: true }
 );
 export const InstaPost = mongoose.model('InstaPost', instaPostSchema);
+
+const searchConfigSchema = new mongoose.Schema(
+  {
+    key: { type: String, unique: true, default: 'default' },
+    popularSearches: [{ type: String, trim: true, maxlength: 40 }],
+    trendingNow: [
+      {
+        label: { type: String, required: true, trim: true, maxlength: 40 },
+        image: { type: String, trim: true, maxlength: 500, default: '' },
+        link: { type: String, trim: true, maxlength: 300, default: '/shop' },
+        _id: false,
+      },
+    ],
+  },
+  { timestamps: true }
+);
+export const SearchConfig = mongoose.model('SearchConfig', searchConfigSchema);

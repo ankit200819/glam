@@ -4574,6 +4574,115 @@ a.prof-stat:hover, a.prof-stat:active { background: rgba(59, 10, 69, .03); }
     grid-template-columns: 1fr;
   }
 }
+
+/* ============ SEARCH MODAL (FORMAL BOUTIQUE CARD) ============ */
+.srch-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(24, 19, 24, .72);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+.srch-card {
+  width: min(410px, 100%);
+  background: #FAF3E8;
+  border-radius: 26px;
+  padding: 1.3rem 1.25rem 1.25rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+  color: #3B0A45;
+  display: grid;
+  gap: 1.05rem;
+}
+.srch-head { display: flex; align-items: center; justify-content: space-between; }
+.srch-head h2 { margin: 0; font-family: var(--f-body); font-size: 1.2rem; font-weight: 600; color: #3B0A45; }
+.srch-close { width: 34px; height: 34px; color: #3B0A45; }
+
+.srch-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  background: #FFFFFF;
+  border: 1px solid rgba(59, 10, 69, .18);
+  border-radius: 16px;
+  padding: .78rem .95rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.srch-input-wrap:focus-within { border-color: #3B0A45; box-shadow: 0 0 0 3px rgba(59, 10, 69, .1); }
+.srch-ic { width: 19px; height: 19px; flex-shrink: 0; fill: none; stroke: #3B0A45; stroke-width: 1.9; }
+.srch-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: var(--f-body);
+  font-size: .95rem;
+  color: #3B0A45;
+}
+.srch-input-wrap input::placeholder { color: #7C7382; }
+
+.srch-sec { display: grid; gap: .55rem; }
+.srch-lbl { font-size: .71rem; font-weight: 600; letter-spacing: .08em; color: #7E7584; text-transform: uppercase; }
+.srch-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.srch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  padding: .44rem .88rem;
+  border-radius: 99px;
+  background: #FFFFFF;
+  border: 1px solid rgba(59, 10, 69, .13);
+  color: #3B0A45;
+  font-family: var(--f-body);
+  font-size: .86rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .18s, border-color .18s;
+}
+.srch-pill:hover { border-color: #3B0A45; background: #FFF9F2; }
+.srch-pill.on { background: #3B0A45; border-color: #3B0A45; color: #FFFFFF; }
+.srch-clock { width: 14px; height: 14px; fill: none; stroke: #8B8291; stroke-width: 1.8; flex-shrink: 0; }
+
+.srch-trend { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
+.srch-trend-item { display: flex; flex-direction: column; align-items: center; gap: .42rem; text-decoration: none; color: #3B0A45; font-size: .84rem; font-weight: 500; }
+.srch-tile {
+  width: 100%;
+  aspect-ratio: 1.15 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+  transition: transform .22s var(--ease);
+}
+.srch-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.srch-trend-item:hover .srch-tile { transform: translateY(-2px); }
+.srch-tile svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.srch-tile.t-plum { background: linear-gradient(145deg, #6C348E 0%, #441664 100%); }
+.srch-tile.t-blue { background: linear-gradient(145deg, #3A769C 0%, #234B66 100%); }
+.srch-tile.t-gold { background: linear-gradient(145deg, #B57315 0%, #7C4706 100%); }
+
+.srch-browse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: .78rem 1rem;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid rgba(59, 10, 69, .18);
+  color: #3B0A45;
+  font-family: var(--f-body);
+  font-size: .92rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .18s, border-color .18s;
+}
+.srch-browse:hover { background: rgba(59, 10, 69, .05); border-color: #3B0A45; }
 .ot-step.done .ot-ic { color: var(--navy); }
 .ot-text { padding-top: 2px; padding-bottom: 1.05rem; }
 .ot-step:last-child .ot-text { padding-bottom: 0; }

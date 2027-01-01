@@ -23,6 +23,7 @@ const ADMIN_NAV = [
   ['users', 'Customers'],
   ['messages', 'Messages'],
   ['showcase', 'Stories & Insta'],
+  ['search', 'Search Bar'],
   ['subscribers', 'Glam Club'],
 ];
 
@@ -113,6 +114,7 @@ export default function Admin() {
           <Route path="users" element={<Users />} />
           <Route path="messages" element={<Messages />} />
           <Route path="showcase" element={<ShowcaseSection />} />
+          <Route path="search" element={<SearchAdmin />} />
           <Route path="subscribers" element={<Subscribers />} />
         </Routes>
       </main>
@@ -443,6 +445,136 @@ function ShowcaseSection() {
         {storyEdit && <StoryForm item={storyEdit} onClose={() => setStoryEdit(null)} onSaved={() => { setStoryEdit(null); loadStories(); }} />}
         {instaEdit && <InstaForm item={instaEdit} onClose={() => setInstaEdit(null)} onSaved={() => { setInstaEdit(null); loadInsta(); }} />}
       </AnimatePresence>
+    </>
+  );
+}
+
+function SearchAdmin() {
+  const [d, load] = useLoad('/admin/search-config');
+  const [popularText, setPopularText] = useState('');
+  const [trending, setTrending] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  useEffect(() => {
+    if (!d) return;
+    setPopularText((d.popularSearches || []).join(', '));
+    setTrending(Array.isArray(d.trendingNow) ? d.trendingNow : []);
+  }, [d]);
+
+  const setTrend = (idx, key, val) =>
+    setTrending((cur) => cur.map((item, i) => (i === idx ? { ...item, [key]: val } : item)));
+
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    const popularSearches = popularText.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12);
+    const trendingNow = trending.map((t) => ({
+      label: t.label.trim(),
+      image: (t.image || '').trim(),
+      link: (t.link || '/shop').trim(),
+    })).filter((t) => t.label);
+    try {
+      await api.put('/admin/search-config', { popularSearches, trendingNow });
+      toast.ok('Search bar updated ✦');
+      load();
+    } catch (er) {
+      toast.err(errMsg(er));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!d) return <p>Loading…</p>;
+
+  return (
+    <>
+      <div className="admin-head-row">
+        <h1 className="page-title" style={{ margin: 0 }}>Search Bar Settings</h1>
+      </div>
+      <form onSubmit={save} style={{ display: 'grid', gap: '1.25rem', maxWidth: 820 }}>
+        <div className="panel">
+          <h3 style={{ marginBottom: '.65rem' }}>Popular Searches</h3>
+          <div className="field" style={{ marginBottom: '.5rem' }}>
+            <label htmlFor="adm-pop">Comma-separated search terms (max 12)</label>
+            <input
+              id="adm-pop"
+              value={popularText}
+              onChange={(e) => setPopularText(e.target.value)}
+              placeholder="Pearl, Crystal, Rose gold, Silver, Gift"
+            />
+          </div>
+          <div className="chip-row" style={{ marginTop: '.4rem' }}>
+            {popularText.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12).map((t, i) => (
+              <span key={`${t}-${i}`} className={`chip ${i === 0 ? 'on' : ''}`}>{t}</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.9rem', gap: '.5rem', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0 }}>Trending Now (max 6)</h3>
+            {trending.length < 6 && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setTrending((cur) => [...cur, { label: '', image: '', link: '/shop' }])}
+              >
+                + Add Trending Item
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gap: '.9rem' }}>
+            {trending.map((item, idx) => (
+              <div key={idx} style={{ border: '1px solid var(--line)', borderRadius: 16, padding: '.85rem', background: 'var(--cream)', display: 'grid', gap: '.7rem' }}>
+                <div className="row2">
+                  <div className="field" style={{ margin: 0 }}>
+                    <label>Name</label>
+                    <input required value={item.label} onChange={(e) => setTrend(idx, 'label', e.target.value)} placeholder="Necklaces" />
+                  </div>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label>Link (/shop?category=... or URL)</label>
+                    <input value={item.link} onChange={(e) => setTrend(idx, 'link', e.target.value)} placeholder="/shop?category=Necklaces" />
+                  </div>
+                </div>
+                <div className="row2" style={{ alignItems: 'end' }}>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label>Image URL (paste link)</label>
+                    <input value={item.image} onChange={(e) => setTrend(idx, 'image', e.target.value)} placeholder="https://... or /images/cat-necklaces.webp" />
+                  </div>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label>Or upload image</label>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => uploadSingleImage(e.target.files?.[0], toast, setBusy, (u) => setTrend(idx, 'image', u))}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  {item.image ? (
+                    <img src={img(item.image)} alt="" style={{ width: 54, height: 54, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--line)' }} />
+                  ) : (
+                    <small style={{ color: 'var(--ink-soft)' }}>No image set (shows gradient icon)</small>
+                  )}
+                  <button
+                    type="button"
+                    className="rm"
+                    onClick={() => setTrending((cur) => cur.filter((_, k) => k !== idx))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save Search Settings'}</button>
+        </div>
+      </form>
     </>
   );
 }

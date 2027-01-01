@@ -2,7 +2,7 @@ import { z } from 'zod';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { Newsletter, ContactMessage, CONTACT_STATUS, GlamStory, InstaPost } from '../models/Misc.js';
+import { Newsletter, ContactMessage, CONTACT_STATUS, GlamStory, InstaPost, SearchConfig } from '../models/Misc.js';
 import { ApiError, asyncHandler } from '../utils/helpers.js';
 import { uploadOriginalToCloudinary } from '../utils/cloudinary.js';
 import { cloudinaryConfigured } from '../config/env.js';
@@ -57,6 +57,30 @@ export const instaSchema = z.object({
   image: safeImgUrl,
   caption: z.string().trim().max(120).transform(stripTags).optional().default('Glamarc on Instagram'),
   isActive: z.boolean().default(true),
+});
+
+export const searchConfigSchema = z.object({
+  popularSearches: z.array(z.string().trim().min(1).max(40).transform(stripTags)).max(12).default([]),
+  trendingNow: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1, 'Label is required').max(40).transform(stripTags),
+        image: z
+          .string()
+          .trim()
+          .max(500)
+          .refine((v) => !v || /^https?:\/\//i.test(v) || v.startsWith('/'), 'Image must be an http(s) URL or /path')
+          .default(''),
+        link: z
+          .string()
+          .trim()
+          .max(300)
+          .refine((v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v), 'Link must start with / or http(s)://')
+          .default('/shop'),
+      })
+    )
+    .max(6)
+    .default([]),
 });
 
 export const stats = asyncHandler(async (_req, res) => {
@@ -213,4 +237,32 @@ export const deleteInstaPost = asyncHandler(async (req, res) => {
   const post = await InstaPost.findByIdAndDelete(req.params.id);
   if (!post) throw new ApiError(404, 'Instagram post not found');
   res.json({ success: true });
+});
+
+// ---- Search bar configuration ----
+const DEFAULT_SEARCH_CFG = {
+  popularSearches: ['Pearl', 'Crystal', 'Rose gold', 'Silver', 'Gift'],
+  trendingNow: [
+    { label: 'Necklaces', image: '/images/cat-necklaces.webp', link: '/shop?category=Necklaces' },
+    { label: 'Rings', image: '/images/cat-rings.webp', link: '/shop?category=Rings' },
+    { label: 'Hampers', image: '/images/cat-gifts.webp', link: '/shop?category=Gifts' },
+  ],
+};
+
+export const getSearchConfig = asyncHandler(async (_req, res) => {
+  const doc = await SearchConfig.findOne({ key: 'default' }).lean();
+  res.json({
+    success: true,
+    popularSearches: doc ? doc.popularSearches : DEFAULT_SEARCH_CFG.popularSearches,
+    trendingNow: doc ? doc.trendingNow : DEFAULT_SEARCH_CFG.trendingNow,
+  });
+});
+
+export const updateSearchConfig = asyncHandler(async (req, res) => {
+  const doc = await SearchConfig.findOneAndUpdate(
+    { key: 'default' },
+    { $set: { key: 'default', popularSearches: req.body.popularSearches, trendingNow: req.body.trendingNow } },
+    { upsert: true, returnDocument: 'after', runValidators: true }
+  );
+  res.json({ success: true, popularSearches: doc.popularSearches, trendingNow: doc.trendingNow });
 });

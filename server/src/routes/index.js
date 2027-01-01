@@ -104,6 +104,7 @@ r.post('/payments/mock-pay', protect, orderLimiter, validate(ord.schemas.mockPay
 
 // ---------- CONTACT, NEWSLETTER & SHOWCASE ----------
 r.get('/showcase', adm.getShowcase);
+r.get('/search-config', adm.getSearchConfig);
 r.post('/newsletter', contactLimiter, validate(adm.subscribeSchema), adm.subscribe);
 r.post('/contact', contactLimiter, validate(adm.contactSchema), adm.submitContact);
 
@@ -144,6 +145,8 @@ a.get('/insta', adm.listInstaPosts);
 a.post('/insta', validate(adm.instaSchema), adm.createInstaPost);
 a.put('/insta/:id', validate(oidParam(), 'params'), validate(adm.instaSchema.partial()), adm.updateInstaPost);
 a.delete('/insta/:id', validate(oidParam(), 'params'), adm.deleteInstaPost);
+a.get('/search-config', adm.getSearchConfig);
+a.put('/search-config', validate(adm.searchConfigSchema), adm.updateSearchConfig);
 r.use('/admin', a);
 
 export default r;

@@ -278,6 +278,29 @@ test('2. Admin RBAC, upload magic-byte verification, products, coupons & contact
   assert.equal((await apiCall(`/api/admin/stories/${stRes.data.story._id}`, { method: 'DELETE', jar: adminJar })).status, 200);
   assert.equal((await apiCall(`/api/admin/insta/${igRes.data.post._id}`, { method: 'DELETE', jar: adminJar })).status, 200);
 
+  // Admin Search Bar settings + unsafe link rejection
+  assert.equal(
+    (await apiCall('/api/admin/search-config', {
+      method: 'PUT',
+      jar: adminJar,
+      body: { popularSearches: ['Kundan'], trendingNow: [{ label: 'Bad', image: '/images/cat-rings.webp', link: 'javascript:alert(1)' }] },
+    })).status,
+    400
+  );
+  const scRes = await apiCall('/api/admin/search-config', {
+    method: 'PUT',
+    jar: adminJar,
+    body: {
+      popularSearches: ['Solitaire', 'Watches'],
+      trendingNow: [{ label: 'Watches', image: '/images/cat-watches.webp', link: '/shop?category=Watches' }],
+    },
+  });
+  assert.equal(scRes.status, 200);
+  const pubSc = await apiCall('/api/search-config');
+  assert.equal(pubSc.status, 200);
+  assert.deepEqual(pubSc.data.popularSearches, ['Solitaire', 'Watches']);
+  assert.equal(pubSc.data.trendingNow[0].label, 'Watches');
+
   // Public contact form strips tags & shows up in Admin messages
   const contactRes = await apiCall('/api/contact', {
     method: 'POST',

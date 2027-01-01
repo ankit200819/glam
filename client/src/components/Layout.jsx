@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth, useCart, useConfig } from '../context/Store';
-import { CATEGORIES, categoryLabel, img, inr } from '../lib/api';
+import { api, CATEGORIES, categoryLabel, img, inr } from '../lib/api';
 import { sound } from '../lib/sound';
 import { Icon, ScrollBar } from './Common';
 
@@ -57,12 +57,54 @@ export function Header({ showLogo }) {
   const [polOpen, setPolOpen] = useState(false);
   const [search, setSearch] = useState(false);
   const [q, setQ] = useState('');
+  const [recent, setRecent] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('glam_recent_searches') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [searchCfg, setSearchCfg] = useState({
+    popularSearches: ['Pearl', 'Crystal', 'Rose gold', 'Silver', 'Gift'],
+    trendingNow: [
+      { label: 'Necklaces', image: '/images/cat-necklaces.webp', link: '/shop?category=Necklaces' },
+      { label: 'Rings', image: '/images/cat-rings.webp', link: '/shop?category=Rings' },
+      { label: 'Hampers', image: '/images/cat-gifts.webp', link: '/shop?category=Gifts' },
+    ],
+  });
+
+  useEffect(() => {
+    api.get('/search-config').then((r) => {
+      if (Array.isArray(r.data?.popularSearches) && Array.isArray(r.data?.trendingNow)) {
+        setSearchCfg({ popularSearches: r.data.popularSearches, trendingNow: r.data.trendingNow });
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => { const f = () => setScrolled(scrollY > 24); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, []);
   useEffect(() => { setMenu(false); setColsOpen(false); setPolOpen(false); setSearch(false); }, [loc.pathname, loc.search]);
   useEffect(() => { const o = () => setMenu(true); addEventListener('glam-menu', o); return () => removeEventListener('glam-menu', o); }, []);
+  useEffect(() => {
+    if (!search) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setSearch(false); };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [search]);
 
-  const go = (e) => { e.preventDefault(); if (q.trim()) { nav(`/shop?q=${encodeURIComponent(q.trim())}`); setQ(''); sound.whoosh(); } };
+  const runSearch = (term) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setRecent((prev) => {
+      const next = [clean, ...prev.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+      try { localStorage.setItem('glam_recent_searches', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    setQ('');
+    setSearch(false);
+    nav(`/shop?q=${encodeURIComponent(clean)}`);
+  };
+  const go = (e) => { e.preventDefault(); runSearch(q); };
   const isPdp = loc.pathname.startsWith('/product/');
   const goBack = () => {
     sound.pop();
@@ -167,15 +209,85 @@ export function Header({ showLogo }) {
           </motion.div>
         )}
         {search && (
-          <motion.div className="search-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="container">
-              <button className="icon-btn" style={{ position: 'absolute', right: 20, top: 20 }} onClick={() => setSearch(false)} aria-label="Close search"><Icon n="close" /></button>
-              <form className="search-box" onSubmit={go}>
-                <Icon n="search" width="32" height="32" style={{ stroke: 'var(--berry)', fill: 'none', strokeWidth: 1.7 }} />
-                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rings, earrings, necklaces…" aria-label="Search products" />
+          <motion.div className="srch-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSearch(false)}>
+            <motion.div
+              className="srch-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Search products"
+              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              transition={{ duration: 0.22 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="srch-head">
+                <h2>Search</h2>
+                <button type="button" className="icon-btn srch-close" onClick={() => setSearch(false)} aria-label="Close search"><Icon n="close" /></button>
+              </div>
+
+              <form className="srch-input-wrap" onSubmit={go}>
+                <Icon n="search" className="srch-ic" />
+                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rings, earrings, necklaces..." aria-label="Search products" />
               </form>
-              <div className="chip-row">{['Pearl', 'Crystal', 'Rose gold', 'Silver', 'Gift'].map((t) => <button key={t} className="chip" onClick={() => nav(`/shop?q=${t}`)}>{t}</button>)}</div>
-            </div>
+
+              {recent.length > 0 && (
+                <div className="srch-sec">
+                  <div className="srch-lbl">RECENT SEARCHES</div>
+                  <div className="srch-chips">
+                    {recent.map((t) => (
+                      <button key={t} type="button" className="srch-pill" onClick={() => runSearch(t)}>
+                        <svg viewBox="0 0 24 24" className="srch-clock" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                        <span>{t}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {searchCfg.popularSearches.length > 0 && (
+                <div className="srch-sec">
+                  <div className="srch-lbl">POPULAR SEARCHES</div>
+                  <div className="srch-chips">
+                    {searchCfg.popularSearches.map((t, idx) => (
+                      <button key={t} type="button" className={`srch-pill ${idx === 0 ? 'on' : ''}`} onClick={() => runSearch(t)}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {searchCfg.trendingNow.length > 0 && (
+                <div className="srch-sec">
+                  <div className="srch-lbl">TRENDING NOW</div>
+                  <div className="srch-trend">
+                    {searchCfg.trendingNow.map((item, idx) => {
+                      const tileCls = ['t-plum', 't-blue', 't-gold'][idx % 3];
+                      const to = item.link || '/shop';
+                      const isExt = /^https?:\/\//i.test(to);
+                      const inner = (
+                        <>
+                          <span className={`srch-tile ${tileCls}`}>
+                            {item.image ? <img src={img(item.image)} alt="" loading="lazy" /> : <Icon n="diamond" />}
+                          </span>
+                          <span>{item.label}</span>
+                        </>
+                      );
+                      return isExt ? (
+                        <a key={`${item.label}-${idx}`} href={to} className="srch-trend-item" onClick={() => setSearch(false)}>{inner}</a>
+                      ) : (
+                        <Link key={`${item.label}-${idx}`} to={to} className="srch-trend-item" onClick={() => setSearch(false)}>{inner}</Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <Link to="/shop" className="srch-browse" onClick={() => setSearch(false)}>
+                Browse all categories
+              </Link>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
